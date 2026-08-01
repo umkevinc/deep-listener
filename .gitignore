@@ -1,8 +1,7 @@
-# Runtime memory store — per-user conversation memory + eval traces.
-# This is runtime scratch (like a database), never committed.
-# Keep the folder's README so the dir + its purpose are documented.
-memory/*
-!memory/README.md
+# Runtime memory store lives at ~/.claude/deep-listener/memory (outside the repo),
+# so it's never in the tree. This guard catches a stray local override
+# (CHAT_MEMORY_ROOT=./memory) so runtime data never gets committed by accident.
+memory/
 
 # Python
 __pycache__/

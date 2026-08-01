@@ -27,16 +27,25 @@ stuff fade.
 
 ## Install
 
-```sh
-git clone https://github.com/umkevinc/deep-listener
-cp -r deep-listener/.claude/skills/deep-listener       ~/.claude/skills/
-cp -r deep-listener/.claude/agents/memory-extractor.md ~/.claude/agents/
+In Claude Code, add this repo as a plugin marketplace and install:
+
+```
+/plugin marketplace add umkevinc/deep-listener
+/plugin install deep-listener@deep-listener
+/reload-plugins
 ```
 
-Needs Python 3.10+ (standard library only — nothing to install). Restart Claude
-Code and the `/deep-listener` skill will be available.
+<details>
+<summary>Or install manually</summary>
 
-> One-line plugin-marketplace install is coming soon.
+```sh
+git clone https://github.com/umkevinc/deep-listener
+cp -r deep-listener/skills/deep-listener       ~/.claude/skills/
+cp -r deep-listener/agents/memory-extractor.md ~/.claude/agents/
+```
+</details>
+
+Needs Python 3.10+ (standard library only — nothing to install).
 
 ## Use
 
@@ -135,8 +144,8 @@ back the way you'd say it.
 
 | | |
 |---|---|
-| `.claude/skills/deep-listener/` | The skill — the loop, the rules, language handling, and the memory tools. |
-| `.claude/agents/memory-extractor.md` | A small helper that notices what's worth remembering, off to the side. |
+| `skills/deep-listener/` | The skill — the loop, the rules, language handling, and the memory tools. |
+| `agents/memory-extractor.md` | A small helper that notices what's worth remembering, off to the side. |
 | `docs/design.html` | The full design write-up, if you want the thinking behind it. |
 
 ## Contributing

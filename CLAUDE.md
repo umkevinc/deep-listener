@@ -55,14 +55,14 @@ Supports **en_US, zh_CN, zh_TW, ja_JP**. Three places this matters:
 ## Layout
 
 ```
-.claude/skills/deep-listener/
+skills/deep-listener/      # plugin-root layout (NOT .claude/ — this is a distributable plugin)
   SKILL.md                 # the main agent: the loop, rules, language, memory ops
   reference/memory.md      # two-tier model, compaction, privacy (loaded on demand)
   scripts/
     memory.py              # store: read/write/show/forget; CJK tokenizer; pure core
     compaction.py          # promote/reinforce/conflict-keep-both/discard/forward
     rollout.py             # per-turn eval trace -> Invite-lift + per-lang scorecard
-.claude/agents/
+agents/
   memory-extractor.md      # subagent: cold structured extraction, isolated context
 docs/
   design.html              # the full engineering design note (source of truth)

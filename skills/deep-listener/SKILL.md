@@ -99,7 +99,8 @@ conversation doesn't contain:
 - they say something like *"you know how I…"* / *"like last time."*
 
 ```sh
-SKILL="${CLAUDE_SKILL_DIR:-$HOME/.claude/skills/deep-listener}"
+SKILL="${CLAUDE_PLUGIN_ROOT:+$CLAUDE_PLUGIN_ROOT/skills/deep-listener}"
+SKILL="${SKILL:-${CLAUDE_SKILL_DIR:-$HOME/.claude/skills/deep-listener}}"
 python3 $SKILL/scripts/memory.py read --user "$USER_ID" --query "<what you need>" --limit 5
 ```
 

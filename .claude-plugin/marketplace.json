@@ -1,0 +1,22 @@
+{
+  "name": "deep-listener",
+  "owner": {
+    "name": "Kevin Cheng",
+    "url": "https://github.com/umkevinc"
+  },
+  "metadata": {
+    "description": "A deep listener for Claude — conversations that make you feel heard, with memory that grows slowly. Supports en_US, zh_CN, zh_TW, ja_JP.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "deep-listener",
+      "source": "./",
+      "description": "Listens deeply — reflects what you meant, keeps the conversation flowing, and remembers what's stable about you across sessions. Multilingual.",
+      "version": "0.1.0",
+      "author": { "name": "Kevin Cheng" },
+      "license": "MIT",
+      "keywords": ["conversation", "companion", "memory", "listening", "multilingual"]
+    }
+  ]
+}

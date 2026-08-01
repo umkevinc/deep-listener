@@ -33,11 +33,11 @@ import re
 import sys
 from datetime import date
 
-# Root of the store. Overridable so tests / a server can point elsewhere.
+# Root of the store. A stable, writable location that survives plugin installs
+# (the plugin itself lives in a read-only cache dir, so memory can't live beside
+# the scripts). Overridable via CHAT_MEMORY_ROOT so tests / a server point elsewhere.
 ROOT = os.environ.get("CHAT_MEMORY_ROOT") or os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))))),
-    "memory",
+    os.path.expanduser("~"), ".claude", "deep-listener", "memory",
 )
 
 
