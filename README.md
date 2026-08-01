@@ -1,69 +1,42 @@
 # deep-listener
 
-A Claude Code skill for conversations that make a person feel **heard**.
+[![License: MIT](https://img.shields.io/badge/License-MIT-2f6f6a.svg)](LICENSE)
+[![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-skill-a86a24.svg)](https://code.claude.com/docs/en/skills)
+![Python 3.10+](https://img.shields.io/badge/python-3.10+-3776ab.svg)
+![Languages: en · zh-CN · zh-TW · ja](https://img.shields.io/badge/languages-en_US%20·%20zh_CN%20·%20zh_TW%20·%20ja_JP-6b6b6b.svg)
 
-Most assistants optimize for information density — they pack every reply with
-facts, options, and next steps. `deep-listener` optimizes for something else:
-**emotional value**. It runs a hidden three-component loop on every turn to make
-you feel understood first, and draw you out, rather than rushing to solve.
+**An AI that actually listens — and remembers.**
 
-> **The premise:** a conversation isn't an exchange of information — it's an
-> exchange of emotional value. Understand first; solve only when asked.
+Turn Claude into a companion you can talk *to*, not just ask. `deep-listener` makes
+you feel heard: it catches what actually matters to you, reflects it back, and
+leaves room for you to keep going — the way a good friend does. It remembers the
+things that are stable about you across every conversation, and lets the passing
+stuff fade.
 
-Supports **English (en_US), Simplified Chinese (zh_CN), Traditional Chinese
-(zh_TW), and Japanese (ja_JP)** — natively, not as translation.
+> Most assistants rush to solve. deep-listener listens first.
+
+**Why you'll want it**
+
+- 🎧 **Feels heard, not processed** — reflects your meaning instead of firing back facts and advice.
+- 💬 **Keeps the conversation flowing** — every reply leaves a natural opening, so talking never stalls.
+- 🧠 **Remembers you** — learns your preferences and what you're up to across sessions, and forgets the noise. You stay in control: see it, or say *“forget that.”*
+- 🌏 **Speaks your language natively** — English, 简体中文, 繁體中文, and 日本語 (en_US · zh_CN · zh_TW · ja_JP).
+- 🪶 **Drop-in and lightweight** — one Claude Code skill, pure-Python, zero dependencies.
 
 ---
 
-## The idea: a three-component loop
-
-Everything in this skill is support for one small loop, run silently on every turn:
-
-| Component | What it does |
-|-----------|--------------|
-| **1. Capture** | Find the single most meaningful thread — the emotionally charged word, the recurring subject, the thing left unresolved. |
-| **2. Resonate** | Reply so the person feels understood. Reflect the *feeling*, not the words. Don't jump to advice. |
-| **3. Invite** | Continue the same thread with one open prompt, a reflective statement, or intentional space. |
-
-**The hypothesis:** the third component — **Invite** — is what *opens up* the
-conversation. A reply that resonates and then leaves a real opening gets the
-person to keep going and go deeper, where a flat, closed answer shuts it down.
-The skill logs every turn so this is a measurable number, not a vibe (see
-[Testing the hypothesis](#testing-the-hypothesis)).
-
-The loop stays **invisible** — the agent sounds like a friend who's paying
-attention, never a therapist narrating its steps.
-
-## Memory that grows slowly, on purpose
-
-Most of what's said in a conversation is weather, not climate. *"I'm tired today"*
-should evaporate; *"I prefer concise answers"* should stick. So memory is biased
-toward forgetting:
-
-- **Working memory** — the conversation itself. No scratchpad.
-- **Intraday memory** — a per-day holding pen. Observations land here first as
-  *candidates*; nothing is trusted on first sight.
-- **Long-term memory** — semi-structured, earned. A daily/per-session
-  **compaction** pass promotes only what proved stable, reinforces agreements,
-  and **logs conflicts while keeping both** (so oscillating preferences don't
-  cause style thrash).
-
-Memory is retrieved *rarely* (only when the conversation lacks needed context) and
-written *quietly* (off the reply path, by a separate extraction pass).
-
 ## Install
 
-This is a Claude Code plugin/skill. Copy it where Claude Code discovers skills:
-
 ```sh
-# project-local
-cp -r deep-listener/.claude/skills/deep-listener   .claude/skills/
-cp -r deep-listener/.claude/agents/memory-extractor.md .claude/agents/
-
-# or user-global
-cp -r deep-listener/.claude/skills/deep-listener   ~/.claude/skills/
+git clone https://github.com/umkevinc/deep-listener
+cp -r deep-listener/.claude/skills/deep-listener       ~/.claude/skills/
 cp -r deep-listener/.claude/agents/memory-extractor.md ~/.claude/agents/
 ```
+
+Needs Python 3.10+ (standard library only — nothing to install). Restart Claude
+Code and the `/deep-listener` skill will be available.
+
+> One-line plugin-marketplace install is coming soon.
 
 ## Use
 
@@ -71,49 +44,106 @@ cp -r deep-listener/.claude/agents/memory-extractor.md ~/.claude/agents/
 /deep-listener
 ```
 
-Then just talk. Invoke it once at the start of a chat; every message after is a
-normal turn. It will reply in your language and, over sessions, start to remember
-the stable things about you.
+Then just talk. Invoke it once at the start — every message after is a normal turn.
 
-Ask *"what do you remember about me?"* any time to see your memory; say
-*"forget that"* to delete it.
-
-## Testing the hypothesis
-
-Every turn is logged to `memory/<user>/rollout.jsonl` — which loop beats fired,
-and what you did next. Aggregate it into the scorecard:
-
-```sh
-python3 .claude/skills/deep-listener/scripts/rollout.py --user <you> --metrics
+```text
+you   ›  been staring at this bug for three hours and I'm about ready to quit
+listener ›  Three hours on one bug is the kind of stuck that gets under your skin —
+            it stops being about the code and starts being about you. What's it
+            been putting you through?
+you   ›  honestly it makes me feel like I'm not cut out for this
 ```
 
-The headline number is the **Invite-lift**: continuation rate on turns *with* an
-Invite minus turns *without* one, broken out per language. Positive lift supports
-the bet that the loop opens conversations up.
+It reflects what you *meant*, then leaves the door open — instead of dumping five
+debugging tips on you. Over sessions it learns the stable things about you:
 
-## How it's built
+- Ask **“what do you remember about me?”** to see what it's kept.
+- Say **“forget that”** to delete something.
 
-| Piece | Role |
-|-------|------|
-| `.claude/skills/deep-listener/SKILL.md` | The main agent — the loop, the rules, the language handling. |
-| `.claude/agents/memory-extractor.md` | A subagent for cold, structured memory extraction — kept separate so it never stiffens the warm prose. |
-| `scripts/memory.py` | The two-tier store: read / write / show / forget. CJK-aware retrieval. |
-| `scripts/compaction.py` | Promote / reinforce / conflict-keep-both / discard / forward. |
-| `scripts/rollout.py` | Per-turn eval trace → the hypothesis lift + per-language scorecard. |
+## How it works
 
-Scripts are pure-core / thin-CLI (standard-library Python, zero install), so the
-same functions lift straight into a server when this graduates from a prototype
-skill to a hosted API app.
+Under the hood, every reply follows one small loop — you never see it named, you
+just feel the result:
 
-See [`docs/design.html`](docs/design.html) for the full engineering design note,
-and [`CLAUDE.md`](CLAUDE.md) for maintainer conventions.
+| | | |
+|---|---|---|
+| **1 · Capture** | **2 · Resonate** | **3 · Invite** |
+| Catch the one thing that matters — the charged word, the thread left hanging. | Reflect the *feeling*, not the words. No jumping to advice. | Leave a real opening — a gentle question, or just space — so you keep going. |
 
-## Status
+```mermaid
+flowchart LR
+    U([you]) --> C["1 · Capture"]
+    C --> R["2 · Resonate"]
+    R --> I["3 · Invite"]
+    I -- reply --> U
 
-Prototype (Phase 1). This is the harness to **prove and measure the behavior**.
-A Claude Code skill has no per-turn hook, so memory housekeeping relies on the
-model following the spec, and compaction runs between sessions. Once the
-hypothesis holds, the pure-core logic ports to a real runtime.
+    R -. only if it needs context .-> RM[(recall<br/>memory)]
+    RM -.-> R
+    I == quietly, after replying ==> W[(remember<br/>what matters)]
+
+    classDef beat fill:#e8f1ef,stroke:#2f6f6a,color:#173a37;
+    classDef mem fill:#f6ecdd,stroke:#a86a24,color:#4a2f0e;
+    class C,R,I beat;
+    class RM,W mem;
+```
+
+The conversation itself is fast and always in the foreground (teal). Memory (amber)
+stays out of the way — recalled only when a moment needs it, and saved *after* the
+reply, so remembering never makes the conversation feel clinical.
+
+### Memory that grows slowly, on purpose
+
+Most of what's said is weather, not climate. *“I'm tired today”* should fade;
+*“I prefer short answers”* should stick. So nothing is trusted on first mention —
+an observation waits in a holding pen and is only kept for good once it proves
+stable. When you change your mind, both versions are kept rather than one
+overwriting the other, so it never whiplashes between styles.
+
+```mermaid
+flowchart TD
+    T[something you said] --> G{worth keeping?}
+    G -- no --> D[stays in the chat only]
+    G -- yes --> IN[(holding pen)]
+    IN --> K{{later review}}
+    K -->|proved stable| LT[(kept for good)]
+    K -->|you changed your mind| CF[keep both]
+    K -->|just passing| DC[let it go]
+    CF --> LT
+
+    classDef mem fill:#f6ecdd,stroke:#a86a24,color:#4a2f0e;
+    classDef store fill:#e8f1ef,stroke:#2f6f6a,color:#173a37;
+    class IN,K mem;
+    class LT store;
+```
+
+## Speaks your language, natively
+
+Not translation — the warmth lands *in* the language. It replies in whatever you
+write, matches the right script (Traditional Chinese for zh_TW, Simplified for
+zh_CN — never the wrong one), and uses the register a close friend actually would.
+
+```text
+あなた   ›  最近ずっと空回りしてる気がして
+listener ›  空回り——ちゃんと動いてるのに前に進んでる感じがしない、
+            あの感覚しんどいですよね。どのあたりで一番それを感じます？
+```
+
+What it remembers about you is stored in your own language too, so it always reads
+back the way you'd say it.
+
+## What's in the box
+
+| | |
+|---|---|
+| `.claude/skills/deep-listener/` | The skill — the loop, the rules, language handling, and the memory tools. |
+| `.claude/agents/memory-extractor.md` | A small helper that notices what's worth remembering, off to the side. |
+| `docs/design.html` | The full design write-up, if you want the thinking behind it. |
+
+## Contributing
+
+Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). It stays
+deliberately small: the bar for new code is *"does this make the conversation feel
+more heard, or the memory more trustworthy?"*
 
 ## License
 
