@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: pytest (pure core)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      # Standard library only — nothing to install.
+      - name: Run tests
+        env:
+          # keep the store off the runner's home so nothing leaks between steps
+          CHAT_MEMORY_ROOT: ${{ runner.temp }}/dl-memory
+        run: python3 -m pytest -q
+
+  validate:
+    name: validate plugin manifest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Structural gate: schema-checks plugin.json, marketplace.json, and the
+      # skill/agent frontmatter — the exact class of bug that breaks /plugin install.
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Validate plugin
+        run: claude plugin validate .

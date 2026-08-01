@@ -1,5 +1,6 @@
 # deep-listener
 
+[![CI](https://github.com/umkevinc/deep-listener/actions/workflows/ci.yml/badge.svg)](https://github.com/umkevinc/deep-listener/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2f6f6a.svg)](LICENSE)
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-skill-a86a24.svg)](https://code.claude.com/docs/en/skills)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-3776ab.svg)
