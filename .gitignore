@@ -1,0 +1,13 @@
+# Runtime memory store — per-user conversation memory + eval traces.
+# This is runtime scratch (like a database), never committed.
+# Keep the folder's README so the dir + its purpose are documented.
+memory/*
+!memory/README.md
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS
+.DS_Store

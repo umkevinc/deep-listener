@@ -1,0 +1,11 @@
+[project]
+name = "deep-listener"
+version = "0.1.0"
+description = "A Claude Code skill for conversations that make a person feel heard — a hidden three-component loop plus slow-growing two-tier memory. Supports en_US, zh_CN, zh_TW, ja_JP."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = []  # standard library only — zero install
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

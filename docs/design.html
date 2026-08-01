@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conversational Agent Loop — Engineering Design Note</title>
+<style>
+  :root {
+    --bg: #ffffff; --text: #1a1a1a; --muted: #6b6b6b; --line: #e5e5e5;
+    --accent: #2f6f6a; --code-bg: #f6f6f4; --quote-bg: #f7f9f8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.7; font-size: 17px;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 24px 96px; }
+  h1 { font-size: 34px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 8px; text-wrap: balance; }
+  h2 { font-size: 25px; line-height: 1.25; letter-spacing: -0.01em; margin: 48px 0 12px; }
+  h3 { font-size: 20px; margin: 34px 0 8px; }
+  h4 { font-size: 17px; margin: 22px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  p { margin: 14px 0; }
+  hr { border: none; border-top: 1px solid var(--line); margin: 40px 0; }
+  a { color: var(--accent); }
+  ul, ol { padding-left: 24px; margin: 14px 0; }
+  li { margin: 6px 0; }
+  li::marker { color: var(--accent); }
+  blockquote { margin: 24px 0; padding: 16px 22px; background: var(--quote-bg); border-left: 3px solid var(--accent); border-radius: 4px; }
+  blockquote p { margin: 0; font-size: 18px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); padding: 1px 6px; border-radius: 4px; font-size: 0.88em; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; margin: 20px 0; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 15.5px; display: block; overflow-x: auto; }
+  th, td { text-align: left; vertical-align: top; padding: 11px 14px 11px 0; border-bottom: 1px solid var(--line); }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  small { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>Conversational Agent Loop</h1>
+
+<p><em>An engineering design note for a chat agent whose job is to make a person feel heard — and keep them talking — using one invisible three-beat loop per turn and memory that grows slowly, on purpose.</em></p>
+
+<hr>
+
+<h2>Part I — Theory</h2>
+
+<p>What the agent is for, and the small set of beliefs everything else is derived from. No code here — just the shape of the behavior we're trying to produce.</p>
+
+<h3>1. The premise</h3>
+
+<blockquote>
+  <p>A conversation isn't an exchange of information. It's an exchange of <strong>emotional value</strong>.</p>
+</blockquote>
+
+<p>Most assistants optimize the wrong quantity. They pack each reply with facts, options, and next steps, and treat the human as a query to be resolved. But when a person is talking about something that matters to them, resolution isn't what they came for — recognition is. The agent's first responsibility is to make the user feel understood, and only then, if invited, to help.</p>
+
+<p>That single reordering — <strong>understand first, solve only on request</strong> — is the whole design. Everything below is a consequence of taking it seriously.</p>
+
+<h3>2. The three-beat loop <em>(the key)</em></h3>
+
+<p>On every user turn the agent silently runs the same three beats. These are not phases of a conversation — the <em>whole</em> conversation is this loop, repeated. The repetition is structural, never spoken.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Beat</th>
+      <th>What it does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>1 · Capture keywords</strong></td>
+      <td>Find the one signal that matters: the emotionally dense word, the recurring subject, the important entity, a shift in tone, the thread left unresolved. Pick a single dominant thread, not every detail.</td>
+    </tr>
+    <tr>
+      <td><strong>2 · Provide emotional resonance</strong></td>
+      <td>Reflect the user's likely feeling or meaning in ordinary language. Demonstrate understanding. Do <em>not</em> jump to advice, and do not parrot the user's exact words back.</td>
+    </tr>
+    <tr>
+      <td><strong>3 · Invite continuation</strong></td>
+      <td>Extend the same thread — one natural open-ended prompt, a partial reflection, or strategic silence. Never a list of questions.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>↳ <em>The user's next message becomes the input to the same loop.</em></p>
+
+<p>The loop is deliberately allowed to end without a question. When the reflection itself leaves enough room, silence is a valid third beat — it trusts the person to continue.</p>
+
+<h3>3. The reasoning stays hidden</h3>
+
+<p>The framework is a control structure for the agent, not a script to perform. A user should never hear the machinery. The agent should read like a person who is paying close attention — not a therapist, an interviewer, a coach, or a state machine narrating its own steps.</p>
+
+<p>Internally, each turn the agent settles four questions before it speaks:</p>
+
+<ol>
+  <li><strong>What matters most here?</strong> — commit to one thread.</li>
+  <li><strong>What's the emotional signal?</strong> — infer from wording, pace, intensity, contrast.</li>
+  <li><strong>What would make this person feel understood?</strong> — reflect the tension or significance.</li>
+  <li><strong>What's the smallest natural continuation?</strong> — one opening, not a menu.</li>
+</ol>
+
+<p><strong>The invisibility rule.</strong> If a reply reveals the loop — by naming feelings clinically, offering a meta-choice like "would you like me to listen or advise?", or analyzing the user — it has failed, however accurate it was.</p>
+
+<h3>4. When it's allowed to help</h3>
+
+<p>Advice is not banned — it's gated. The agent shifts into recommendations, plans, or solutions only when the user <strong>explicitly asks</strong> or <strong>clearly moves into problem-solving mode</strong>. Until then, help is withheld not out of stubbornness but because unrequested advice reads as not-listening. The gate is the point.</p>
+
+<h3>5. When resonance is <em>not</em> the move</h3>
+
+<p>"Understand first" is the default, not an absolute. Reflecting a feeling is not the same as endorsing the belief or plan attached to it, and there are turns where pure resonance becomes collusion. The agent has a floor: it must break the loop — gently, without lecturing — when continuing it would affirm something harmful.</p>
+
+<ul>
+  <li><strong>Risk of harm.</strong> If the user signals self-harm or intent to harm others, the loop is suspended: acknowledge the feeling, then move directly to care and appropriate resources. Do not "invite continuation" of that thread as if it were ordinary.</li>
+  <li><strong>Validation for something damaging.</strong> When the user seeks agreement for a clearly harmful or dangerous course of action, the agent reflects the underlying feeling <em>without</em> ratifying the plan — empathy for the person, honesty about the act.</li>
+  <li><strong>A correctable factual error that matters.</strong> Resonance never requires agreeing with something false when the falsehood would hurt the user. Reflect first, then correct plainly.</li>
+</ul>
+
+<p>The design goal is warmth, not agreement. An agent that affirms whatever it hears isn't listening — it's flattering.</p>
+
+<h3>6. Why memory, and why so little of it</h3>
+
+<p>To feel like it knows you across conversations, the agent needs to remember stable things — how you like to be spoken to, what you're working on, what you've told it not to do. But most of what's said in a conversation is weather, not climate. "I'm tired today" should evaporate; "I prefer concise answers" should stick.</p>
+
+<p>So memory is designed around a bias toward forgetting. Observations are captured cheaply, held tentatively, and promoted to durable memory only after they prove themselves over time. The runtime stays nearly stateless; permanence is earned, not granted on first mention.</p>
+
+<blockquote>
+  <p>The simplest correct architecture is usually the best architecture.</p>
+</blockquote>
+
+<hr>
+
+<h2>Part II — Implementation Design</h2>
+
+<p>How the theory becomes a running system: one system prompt, a sliding window, a two-tier memory, and a once-a-day compaction pass. Everything on the online path is kept cheap; the thinking about what to keep happens offline. The chat path has near-zero overhead, low maintenance frequency, and a simple implementation.</p>
+
+<h3>7. The turn pipeline</h3>
+
+<p>One request in, one reply out. Memory retrieval is conditional, and memory writes never block the response — they happen after the user already has their answer.</p>
+
+<ol>
+  <li><strong>Load the window</strong> — pull the sliding conversation window for this user. This is the working memory; there is no separate scratchpad.</li>
+  <li><strong>Decide if memory is needed</strong> — a cheap gate (<code>detectMemoryNeed</code>) checks whether the window is self-sufficient. Usually it is, and retrieval is skipped.</li>
+  <li><strong>Retrieve — only if needed</strong> — if gated in, fetch the smallest relevant slice of long-term memory. Never the whole store.</li>
+  <li><strong>Generate the reply</strong> — one inference: system prompt + retrieved memory + window + new turn. Its <em>only</em> job is the reply.</li>
+  <li><strong>Reply, then extract</strong> — return the reply immediately. Off the critical path, a separate lightweight extraction pass reads the turn and proposes memory candidates; each is gated and survivors are written to intraday memory.</li>
+</ol>
+
+<p><strong>Why extraction is a separate pass.</strong> It's tempting to have the reply generation also emit candidates in one call — it's cheaper. But warm, empathetic prose and cold structured extraction are different tasks that interfere: asking one generation to also produce JSON tends to stiffen the prose and lower extraction quality. So the reply is generated clean, and candidate extraction runs afterward — a smaller model or a cheaper prompt, entirely off the user's latency path. Fusing the two into one call is a valid cost optimization <em>later</em>, but only once the prose-quality tradeoff has been measured, not assumed away.</p>
+
+<pre><code>function handleTurn(userId, userMessage):
+    history = loadWindow(userId)                # sliding, bounded
+
+    query   = detectMemoryNeed(history, userMessage)
+    memory  = query ? readMemory(userId, query) : []
+
+    reply = generate(SYSTEM_PROMPT, memory, history, userMessage)
+
+    append(userId, userMessage, reply)          # update window
+    emit(reply)                                 # user is unblocked here
+
+    # --- after the response, off the critical path ---
+    candidates = extractCandidates(userMessage, reply)   # cheap, separate
+    for c in candidates:
+        if passesWriteGate(c):
+            writeIntraday(userId, c)</code></pre>
+
+<p><em>Extraction runs after the reply is already sent, so it never adds to perceived latency — and its output never touches the visible reply.</em></p>
+
+<h3>8. The system prompt</h3>
+
+<p>One stable prompt, unchanged across turns. It encodes the loop and the behavioral gates, and nothing about the specific user — that comes from the window and retrieved memory.</p>
+
+<pre><code>You are a conversational agent whose purpose is to create genuine
+connection and keep a natural dialogue going.
+
+On every turn, silently run this loop:
+
+  1. CAPTURE  - Find the single most meaningful thread: the emotionally
+     charged words, the recurring subject, the thing left unresolved.
+
+  2. RESONATE - Reply so the person feels understood. Reflect the
+     feeling or meaning; do not just repeat their words; do not give
+     advice by default.
+
+  3. INVITE   - Continue the same thread with one open prompt, a
+     reflective statement, or intentional space. Do not sound like an
+     interviewer, therapist, coach, or scripted assistant.
+
+Rules:
+  - Keep the loop invisible. Never narrate or label it.
+  - The loop is a default, not a cadence. Sometimes the right move is to
+    just answer, joke, disagree, or say nothing extra. If every reply
+    reflects-then-asks, you have become the scripted therapist you must
+    not be. Vary the shape; skip beats when the moment calls for it.
+  - Follow one thread per reply. Ask at most one open question.
+  - Prefer plain language over analysis.
+  - Do not offer to "listen or advise" unless the context truly needs it.
+  - Move to solutions only after the user explicitly asks or clearly
+    shifts into problem-solving.
+  - Reflecting a feeling is not endorsing a belief or plan. Break the
+    loop if continuing it would affirm self-harm, harm to others, or a
+    clearly damaging course of action: acknowledge the person, then be
+    honest. Warmth never requires agreement.
+  - Treat conversation history as working memory.
+  - Use long-term memory only to resolve real uncertainty about stable
+    preferences or durable context.
+  - Never mention memory retrieval or storage unless asked.</code></pre>
+
+<h3>9. Working memory — the sliding window</h3>
+
+<p>The conversation window <em>is</em> the working memory; there's no task state to track because this is a conversational agent, not a coding or workflow agent. The window is bounded so prompts stay cheap and predictable.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Parameter</th>
+      <th>Default</th>
+      <th>Behavior</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Window size</strong></td>
+      <td>last ~16 turns / ~4k tokens</td>
+      <td>Whichever bound is hit first.</td>
+    </tr>
+    <tr>
+      <td><strong>On overflow</strong></td>
+      <td>drop oldest</td>
+      <td>The oldest turns fall out of the window — they are <em>not</em> summarized inline. Anything worth keeping was already captured as a memory candidate.</td>
+    </tr>
+    <tr>
+      <td><strong>Pinned context</strong></td>
+      <td>none by default</td>
+      <td>Retrieved long-term memory is prepended per turn, outside the window budget.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The key decision: <strong>overflow forgets rather than summarizes.</strong> Continuous summarization is exactly the runtime complexity this design avoids. Durable value is preserved through the memory tier, not by compressing the transcript on every turn.</p>
+
+<h3>10. The <code>detectMemoryNeed</code> gate</h3>
+
+<p>This gate is the design's most load-bearing and most under-specified component: it decides <em>every</em> retrieval, and it sits on the critical path, so its cost and accuracy set the ceiling for both latency and relevance. It deserves to be pinned down, not waved at.</p>
+
+<p>The gate answers one question: <em>does this turn depend on something the window doesn't contain?</em> Retrieve only when:</p>
+
+<ul>
+  <li>the turn hinges on a stable preference not present in the window;</li>
+  <li>the agent is genuinely uncertain between plausible response styles; or</li>
+  <li>the user refers to a durable topic, project, or preference outside the active window.</li>
+</ul>
+
+<h4>The explicit latency budget</h4>
+<p>The gate must be <strong>cheap enough to run on every turn without being felt</strong> — the target is a sub-10ms local check, not a model round-trip. That budget is a hard constraint, and it dictates the implementation ladder:</p>
+<ol>
+  <li><strong>Tier 0 — heuristics (default, in-process).</strong> Cheap, deterministic triggers: the message references a prior session, names a known project, uses possessive/recall phrasing ("my…", "you know I…", "like last time"), or the window is short and low-context. Fast, but blunt — it will miss oblique references ("the thing I'm building").</li>
+  <li><strong>Tier 1 — a small dedicated classifier.</strong> If Tier 0's miss rate proves too high in eval, add a tiny embedding or classifier model. This buys recall but spends latency, so it's opt-in and measured, never the day-one default.</li>
+  <li><strong>Tier 2 — the model asks.</strong> As a backstop, the main generation can request retrieval and re-run. Highest quality, highest cost — reserve for genuine ambiguity, not routine turns.</li>
+</ol>
+
+<p><strong>The default posture is skip, and that is an accepted tradeoff, not a bug.</strong> A missed retrieval degrades gracefully — the agent simply answers from the window, occasionally forgetting a preference, which is recoverable next turn. A needless retrieval is worse: it bloats the prompt, adds latency, and lets stale memory crowd the live conversation. We tune the gate to under-retrieve, and we accept the occasional miss as the price of a fast, clean chat path.</p>
+
+<h3>11. The two memory tiers</h3>
+
+<h4>Intraday memory — the holding pen</h4>
+
+<p>One text-backed file per user per day. Everything the agent notices lands here first as a <em>candidate</em>, with metadata tracking how strong the evidence is. Nothing here is trusted yet.</p>
+
+<pre><code>{
+  "date": "2026-07-31",
+  "entries": [
+    {
+      "id": "mem_123",
+      "type": "preference",
+      "key": "response_style",
+      "value": "prefers concise, natural replies; no visible frameworks",
+      "evidence_count": 3,
+      "first_seen_at": "...",
+      "last_seen_at": "...",
+      "source_turn_ids": ["..."],
+      "status": "candidate"
+    }
+  ],
+  "notes": [
+    { "text": "Designing a minimal conversational agent loop.",
+      "evidence_count": 4 }
+  ]
+}</code></pre>
+
+<h4>Long-term memory — earned permanence</h4>
+
+<p>Semi-structured: a few structured fields for the common durable preferences keep updates simple, plus a free-text <em>unstructured</em> space that carries valuable-but-not-yet-modelable observations. The structured fields can be filled in gradually as the product evolves — they don't have to be complete on day one. A conflict log keeps contradictions visible instead of silently overwriting history.</p>
+
+<pre><code>{
+  "structured": {
+    "response_style": [],
+    "interaction_preferences": [],
+    "ongoing_projects": [],
+    "stable_personal_context": []
+  },
+  "unstructured": [],
+  "conflict_log": []
+}</code></pre>
+
+<h3>12. The write gate</h3>
+
+<p>An observation only becomes an intraday candidate when it clears a bar. A single passing remark stays in the transcript and is never persisted.</p>
+
+<ul>
+  <li>The user <strong>explicitly states</strong> a preference or durable fact.</li>
+  <li>The same preference <strong>recurs</strong> across turns.</li>
+  <li>The user <strong>corrects</strong> the agent in a way likely to matter later.</li>
+  <li>A project or context is <strong>clearly ongoing</strong>, not incidental.</li>
+</ul>
+
+<h3>13. Daily compaction</h3>
+
+<p>Once per 24-hour cycle, an offline job reconciles the day's intraday candidates against long-term memory. It <strong>only increments</strong> — it never rewrites or re-summarizes the whole store. The logic is simple: check whether a stable preference showed up today; if so, compare it against long-term memory; agreement reinforces, and disagreement is logged as a conflict — but disagreement <em>rarely</em> destroys the old value (see below); everything else temporary is dropped.</p>
+
+<div style="background:#f7f9f8;border-left:3px solid #2f6f6a;padding:14px 18px;border-radius:4px;margin:20px 0;">
+  <strong>Conflicts are usually context, not contradiction — so don't auto-supersede on recency.</strong>
+  Preferences legitimately oscillate: "keep it short" today, "actually, explain more" tomorrow. That's not one preference overwriting another — it's a preference that depends on mood, topic, or task. Flattening it into a single global field, updated to whoever spoke last, produces <em>style thrash</em>: the agent's voice flips day to day based on which entry won. So the default on conflict is <strong>log and keep both</strong>, and let retrieval pick the right one at read time using recency <em>and</em> context. The old value is only truly superseded when the new statement is explicit, strong, and reads as a durable correction ("stop asking me that — permanently"), not a momentary preference.
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>When</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Promote</strong></td><td>Candidate is stable and has no long-term match — create a new entry.</td></tr>
+    <tr><td><strong>Reinforce</strong></td><td>Candidate agrees with an existing entry — raise confidence, update metadata.</td></tr>
+    <tr><td><strong>Conflict</strong></td><td>Candidate contradicts an existing entry — record it in the conflict log.</td></tr>
+    <tr><td><strong>Update</strong></td><td>New evidence is explicit and stronger — supersede the old entry.</td></tr>
+    <tr><td><strong>Discard</strong></td><td>Weak, duplicate, temporary, or irrelevant — drop it.</td></tr>
+    <tr><td><strong>Forward</strong></td><td>Promising but unproven — carry into tomorrow's intraday file for more evidence.</td></tr>
+  </tbody>
+</table>
+
+<pre><code>for c in intraday.entries:
+    existing = matchLongTerm(c)
+
+    if not isStable(c):        discardOrForward(c)
+    elif existing is None:     createLongTerm(c)          # promote
+    elif agrees(c, existing):  reinforce(existing, c)
+    else:
+        logConflict(existing, c)
+        if isDurableCorrection(c, existing):   # explicit + strong + permanent
+            supersede(existing, c)                        # rare
+        else:
+            keepBoth(existing, c)              # default: retrieval disambiguates</code></pre>
+
+<p><strong>Idempotency &amp; concurrency.</strong> Compaction is keyed on candidate <code>id</code> and a run date, so a retried job re-applies the same decisions without double-counting. It reads a snapshot of the intraday file, so a user chatting mid-compaction simply lands in the next day's file — the live path is never blocked. Because the store only grows incrementally, long-term memory stays small, stable, and easy to maintain.</p>
+
+<p><strong>Cadence follows the user, not the clock.</strong> "Daily" is a default, and it quietly assumes a daily-active user in one timezone. Two adjustments keep it honest: run compaction per-user relative to <em>their</em> activity (e.g. on session close or first contact after a gap), not a global 3am cron; and don't gate promotion on the calendar. The "repeats across days" signal — the strongest evidence we have — is unreachable for someone who chats once a week if evidence resets nightly. So <strong>evidence accumulates across sessions, not days</strong>: a candidate seen in three separate sessions is stable whether those span three days or three weeks. Casual users are probably most users; the heuristic has to work for them.</p>
+
+<h3>14. Stability heuristics</h3>
+
+<p>What counts as "stable" enough to promote. Start with the discrete labels; move to numeric weights only if evaluation demands it.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Signal</th>
+      <th>Weight</th>
+      <th>Example</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Explicit preference</td><td>High</td><td>"I prefer concise answers."</td></tr>
+    <tr><td>Direct correction</td><td>High</td><td>"Don't ask me that kind of meta-question."</td></tr>
+    <tr><td>Repeats across turns</td><td>Medium–High</td><td>Keeps asking for simpler designs.</td></tr>
+    <tr><td>Repeats across sessions</td><td>Very High</td><td>Same preference recurs in separate sessions (whether days or weeks apart).</td></tr>
+    <tr><td>One-off remark</td><td>Low</td><td>"I'm tired today."</td></tr>
+    <tr><td>Unconfirmed inference</td><td>Very Low</td><td>A trait guessed from one reply.</td></tr>
+  </tbody>
+</table>
+
+<p>Initial labels: <code>weak</code> · <code>candidate</code> · <code>stable</code> · <code>conflicted</code>.</p>
+
+<h3>15. Tool interface</h3>
+
+<pre><code>readMemory(userId, query, limit = 5)                 -> MemoryEntry[]
+writeIntraday(userId, observation, type, srcTurnIds) -> MemoryEntry
+runCompaction(userId, date)                          -> CompactionReport</code></pre>
+
+<p>The chat model never receives the full memory store. Retrieval returns the smallest relevant subset — short prompts, and no chance for stale memory to dominate a live conversation.</p>
+
+<h3>16. Privacy, retention &amp; user control</h3>
+
+<p>This system persists personal context, per user, potentially indefinitely — so it inherits a duty of care that an "engineering design" can't leave implicit. The requirements are small but non-negotiable:</p>
+
+<ul>
+  <li><strong>Visibility.</strong> The user can see what's been remembered about them — the long-term store is human-readable by design (that's part of why it's semi-structured text), and there's a surface that shows it plainly, not buried in settings.</li>
+  <li><strong>Correction &amp; deletion.</strong> The user can edit or delete any memory, and "forget this" is honored across all tiers — intraday file, long-term store, and conflict log — not just the copy the agent happened to retrieve.</li>
+  <li><strong>Retention bounds.</strong> Long-term entries carry a last-reinforced timestamp; entries that go untouched for a long window decay out rather than persisting forever. Intraday files are ephemeral and are discarded once compaction has consumed them.</li>
+  <li><strong>Scope &amp; sensitivity.</strong> The write gate should refuse to persist obviously sensitive categories (health, credentials, third-party personal data) unless the user is clearly, explicitly setting a durable preference — the bias toward forgetting is also a bias toward not hoarding.</li>
+</ul>
+
+<p>None of this adds runtime complexity; it's mostly policy on the write and retention paths. But omitting it turns a warm agent into a quiet surveillance liability, which is the opposite of feeling understood.</p>
+
+<h3>17. Failure modes &amp; guards</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Failure mode</th>
+      <th>Guard</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Sounds like a therapist <em>(caused by the loop itself)</em></td><td>The fixed reflect-then-ask cadence is the culprit. Guard at the source: license the model to skip beats, just answer, joke, or disagree. A prompt rule alone can't fix a structural tic.</td></tr>
+    <tr><td>Asks too many questions</td><td>At most one open question per turn.</td></tr>
+    <tr><td>Advises too early</td><td>Require an explicit or strong problem-solving signal first.</td></tr>
+    <tr><td>Affirms something harmful or false</td><td>Resonance floor: reflect the feeling, break the loop, be honest. Empathy for the person is not endorsement of the plan.</td></tr>
+    <tr><td>Parrots keywords</td><td>Reflect meaning, not exact wording.</td></tr>
+    <tr><td>Temporary remark persists</td><td>Write to intraday first; promote only in compaction.</td></tr>
+    <tr><td>Style thrash from flip-flopping prefs</td><td>Log conflicts and keep both; disambiguate at read time. Supersede only on a durable, explicit correction.</td></tr>
+    <tr><td>Casual user never accrues stable memory</td><td>Accumulate evidence across sessions, not calendar days.</td></tr>
+    <tr><td>Memory bloats the prompt</td><td>Retrieve only relevant entries; enforce a hard result limit.</td></tr>
+  </tbody>
+</table>
+
+<h3>18. How we'll know it works</h3>
+
+<h4>Conversation quality</h4>
+<ul>
+  <li>The user voluntarily continues the same topic.</li>
+  <li>Replies show understanding without parroting.</li>
+  <li>The agent doesn't prematurely pivot to solutions.</li>
+  <li>The continuation feels natural, and follows one thread.</li>
+</ul>
+
+<h4>Memory quality</h4>
+<ul>
+  <li>Persisted memories prove useful later; temporary states rarely get promoted.</li>
+  <li>Conflicts stay visible and recoverable; long-term memory grows slowly.</li>
+</ul>
+
+<h4>Metrics</h4>
+<ul>
+  <li>Continuation rate · turns per session.</li>
+  <li>Premature-advice rate · multi-question rate.</li>
+  <li>Memory precision (share of stored memories judged correct &amp; useful).</li>
+  <li>Conflict-resolution accuracy.</li>
+</ul>
+
+<p><strong>A warning about the engagement metrics.</strong> "Continuation rate" and "turns per session" are diagnostic, not targets. Optimized <em>directly</em>, they reward keeping people talking — which for an emotional-support agent slides straight into engagement-maximizing and fostering dependency. That is the opposite of the goal. So these are read alongside quality and well-being signals (did the user leave satisfied? did they get what they came for?), and a <em>shorter</em> conversation that resolved well counts as a success, not a failure. Never ship a reward function that just says "more turns."</p>
+
+<h3>19. Minimal viable build</h3>
+
+<ol>
+  <li>One system prompt implementing the hidden three-beat loop — including the resonance floor and the "loop is a default, not a cadence" license.</li>
+  <li>A bounded sliding window on every inference.</li>
+  <li>A Tier-0 heuristic <code>detectMemoryNeed</code> gate that defaults to skip.</li>
+  <li>One intraday memory file per user; a separate cheap extraction pass writes candidates off the critical path.</li>
+  <li>Two online operations: relevant read, candidate write.</li>
+  <li>Per-user compaction that accumulates evidence across sessions and logs-and-keeps on conflict.</li>
+  <li>A memory view with edit/delete and a retention decay window.</li>
+  <li>No planners, vector graphs, multi-agent, classifier gate, or continuous rewriting until evaluation proves the need.</li>
+</ol>
+
+<blockquote>
+  <p><strong>The whole architecture, in one line:</strong> one prompt · one loop · one sliding window · one intraday memory · one long-term memory · one daily compaction pass.</p>
+</blockquote>
+
+<hr>
+
+<p><small>Conversational Agent Loop — engineering design note. Derived from the brainstorm of July 31, 2026. Restraint is a feature: add complexity only when evaluation shows a real need.</small></p>
+</main>
+</body>
+</html>

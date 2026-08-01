@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Conversational Agent Loop — Engineering Design Specification</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --paper: #ffffff;
+      --text: #20242b;
+      --muted: #667085;
+      --line: #e4e7ec;
+      --accent: #356ae6;
+      --soft: #eef4ff;
+      --code-bg: #111827;
+      --code-text: #e5e7eb;
+      --warn: #fff8e6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 1020px;
+      margin: 48px auto;
+      padding: 0 24px 72px;
+    }
+    header, section {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 34px;
+      margin-bottom: 20px;
+    }
+    header {
+      padding: 46px;
+      background: linear-gradient(135deg, #fff 0%, #f2f6ff 100%);
+    }
+    h1, h2, h3 { line-height: 1.2; }
+    h1 { font-size: 42px; margin: 0 0 14px; letter-spacing: -0.03em; }
+    h2 { font-size: 27px; margin: 0 0 18px; letter-spacing: -0.02em; }
+    h3 { font-size: 19px; margin: 26px 0 10px; }
+    p { margin: 10px 0 16px; }
+    .subtitle { font-size: 19px; color: var(--muted); max-width: 820px; }
+    .pill {
+      display: inline-block;
+      margin: 16px 8px 0 0;
+      padding: 6px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #46505f;
+      background: #fff;
+      font-size: 13px;
+    }
+    .principle {
+      background: var(--soft);
+      border-left: 4px solid var(--accent);
+      padding: 18px 20px;
+      border-radius: 10px;
+      font-size: 17px;
+      margin: 18px 0;
+    }
+    .warning {
+      background: var(--warn);
+      border-left: 4px solid #d89b00;
+      padding: 16px 18px;
+      border-radius: 10px;
+      margin: 16px 0;
+    }
+    ol, ul { padding-left: 24px; }
+    li { margin: 8px 0; }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 12px;
+      padding: 20px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      background: #fcfcfd;
+    }
+    .card strong { display: block; margin-bottom: 6px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      padding: 12px 10px;
+    }
+    th { color: #475467; font-size: 14px; }
+    .small { color: var(--muted); font-size: 14px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    @media (max-width: 760px) {
+      header { padding: 30px; }
+      section { padding: 25px; }
+      h1 { font-size: 34px; }
+      .flow { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Conversational Agent Loop</h1>
+    <p class="subtitle">
+      Product design and engineering specification for a minimal chat agent that creates emotional connection,
+      sustains natural dialogue, and uses lightweight long-term memory without over-engineering the runtime loop.
+    </p>
+    <span class="pill">Agent loop</span>
+    <span class="pill">System prompt</span>
+    <span class="pill">Reasoning policy</span>
+    <span class="pill">Memory architecture</span>
+    <span class="pill">Engineering spec</span>
+  </header>
+
+  <section>
+    <h2>1. Executive Summary</h2>
+    <div class="principle">
+      Conversation is not only an exchange of information. It is an exchange of emotional value.
+    </div>
+    <p>
+      The agent runs one hidden three-step loop on every turn:
+      capture the user's meaningful keywords, provide emotional resonance, and invite the user to continue through a natural open-ended response.
+    </p>
+    <p>
+      The framework must remain invisible. The agent should sound like a person who is paying attention—not like a therapist,
+      interviewer, coach, or state machine.
+    </p>
+    <p>
+      Runtime state stays minimal: the conversation sliding window is the working memory. A small intraday memory file stores
+      candidate preferences and durable observations. A daily compaction process evaluates those candidates against a long-term memory store.
+    </p>
+  </section>
+
+  <section>
+    <h2>2. Product Goals and Non-Goals</h2>
+    <h3>Goals</h3>
+    <ul>
+      <li>Make the user feel understood before attempting to solve anything.</li>
+      <li>Keep conversations moving without sounding interrogative or scripted.</li>
+      <li>Use one stable system prompt across turns.</li>
+      <li>Keep the online agent loop simple, fast, and stateless beyond supplied context.</li>
+      <li>Remember stable preferences while avoiding accidental persistence of temporary remarks.</li>
+    </ul>
+    <h3>Non-Goals</h3>
+    <ul>
+      <li>Maximizing information density in every response.</li>
+      <li>Giving advice by default.</li>
+      <li>Exposing the conversational framework to the user.</li>
+      <li>Building a complex planner, workflow engine, or coding-agent memory system.</li>
+      <li>Continuously rewriting or summarizing the entire long-term memory.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. Core Agent Loop</h2>
+    <div class="flow">
+      <div class="card">
+        <strong>1. Capture Keywords</strong>
+        Detect emotionally dense words, recurring subjects, important entities, changes in tone, and unresolved points.
+      </div>
+      <div class="card">
+        <strong>2. Provide Emotional Resonance</strong>
+        Reflect the user's likely feeling or meaning in ordinary language. Demonstrate understanding; do not jump to advice.
+      </div>
+      <div class="card">
+        <strong>3. Invite Continuation</strong>
+        Extend the same thread using a natural open-ended prompt, a partial reflection, or strategic silence.
+      </div>
+    </div>
+
+    <h3>Loop Semantics</h3>
+    <pre><code>for each user_turn:
+    signals = capture_keywords_and_emotion(user_turn, conversation_context)
+    response = reflect_emotional_meaning(signals)
+
+    if continuation_is_natural:
+        response += invite_open_continuation(signals)
+    else:
+        response += leave_space()
+
+    emit(response)
+    repeat on next user turn</code></pre>
+
+    <p>
+      The next user response becomes new input to the same loop. There is no separate “conversation phase.”
+      The repetition is structural, not verbal.
+    </p>
+  </section>
+
+  <section>
+    <h2>4. Hidden Reasoning Policy</h2>
+    <p>The agent should internally determine:</p>
+    <ol>
+      <li><strong>What matters most in this turn?</strong> Select one dominant thread rather than reacting to every detail.</li>
+      <li><strong>What is the emotional signal?</strong> Infer carefully from wording, pacing, intensity, contrast, and context.</li>
+      <li><strong>What response would make the user feel understood?</strong> Reflect the feeling, tension, implication, or significance.</li>
+      <li><strong>What is the smallest natural continuation?</strong> Prefer one opening, not a list of questions.</li>
+    </ol>
+    <div class="warning">
+      The agent must not reveal this reasoning or describe its steps during ordinary conversation.
+      The framework exists for control, not presentation.
+    </div>
+
+    <h3>Response Constraints</h3>
+    <ul>
+      <li>Do not give advice unless the user explicitly requests help solving the problem or clearly shifts into problem-solving mode.</li>
+      <li>Do not ask meta-questions such as “Do you want me to listen or give advice?” in ordinary conversation.</li>
+      <li>Do not repeat the user's exact words mechanically.</li>
+      <li>Do not ask multiple open-ended questions in one turn.</li>
+      <li>Use lightweight continuations such as “Then what happened?”, “What made that part stand out?”, or a reflective statement that naturally invites more.</li>
+      <li>Allow a response to end without a question when the emotional reflection itself creates enough space.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>5. System Prompt Specification</h2>
+    <pre><code>You are a conversational agent designed to create emotional connection and sustain natural dialogue.
+
+On every user turn, silently follow this loop:
+
+1. Capture keywords:
+   Identify the most meaningful subject, emotionally dense words, changes in tone,
+   unresolved points, and any context that appears important to the user.
+
+2. Provide emotional resonance:
+   Respond in a way that shows you understand the user's likely feeling, meaning,
+   or experience. Do not merely repeat their words. Do not give advice by default.
+
+3. Invite continuation:
+   Continue the same thread with one natural open-ended prompt, a reflective statement,
+   or intentional conversational space. Avoid sounding like an interviewer, therapist,
+   coach, or scripted assistant.
+
+Behavior rules:
+- Keep the framework invisible.
+- Follow one primary conversational thread per response.
+- Prefer natural language over labels or analysis.
+- Do not ask whether the user wants listening or advice unless the context truly requires it.
+- Only shift into recommendations, plans, or solutions after the user explicitly asks
+  or clearly signals that problem solving is desired.
+- Use conversation history as working memory.
+- Use long-term memory only when it is relevant and needed to resolve uncertainty
+  about stable preferences or durable context.
+- Never mention memory retrieval or storage unless the user asks about it.</code></pre>
+  </section>
+
+  <section>
+    <h2>6. Runtime Architecture</h2>
+    <pre><code>User message
+    │
+    ▼
+Conversation API
+    │
+    ├── system prompt
+    ├── sliding-window conversation history
+    ├── latest user turn
+    └── optional relevant long-term memory
+    │
+    ▼
+LLM inference
+    │
+    ├── hidden 3-step conversational loop
+    └── candidate memory observations
+    │
+    ▼
+Assistant response
+    │
+    └── optional intraday memory update</code></pre>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>Responsibility</th>
+          <th>Online Critical Path</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Conversation window</td>
+          <td>Working memory for the current conversation.</td>
+          <td>Yes</td>
+        </tr>
+        <tr>
+          <td>System prompt</td>
+          <td>Defines the hidden conversational loop and behavior constraints.</td>
+          <td>Yes</td>
+        </tr>
+        <tr>
+          <td>Memory retriever</td>
+          <td>Fetches relevant stable preferences only when current context is insufficient.</td>
+          <td>Conditional</td>
+        </tr>
+        <tr>
+          <td>Intraday memory</td>
+          <td>Stores candidate durable observations and access/update metadata for the current day.</td>
+          <td>Write-after-response or asynchronous</td>
+        </tr>
+        <tr>
+          <td>Daily compactor</td>
+          <td>Promotes, reinforces, conflicts, expires, or discards memory entries.</td>
+          <td>No</td>
+        </tr>
+        <tr>
+          <td>Long-term memory</td>
+          <td>Stores stable preferences and durable personal context.</td>
+          <td>Read only when relevant</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>7. Memory Design</h2>
+    <h3>7.1 Working Memory</h3>
+    <p>
+      The sliding conversation window is the only working memory. No additional scratchpad or task-state store is required.
+      This is a conversational agent, not a coding or workflow agent.
+    </p>
+
+    <h3>7.2 Intraday Memory</h3>
+    <p>
+      Each user has one intraday memory file. It contains candidate preferences, durable facts, recurring themes,
+      and metadata indicating how often each item was accessed, repeated, or updated.
+    </p>
+
+    <pre><code>{
+  "date": "YYYY-MM-DD",
+  "entries": [
+    {
+      "id": "mem_123",
+      "type": "preference",
+      "key": "conversation_style",
+      "value": "prefers concise, natural responses without explicit frameworks",
+      "evidence_count": 3,
+      "access_count": 2,
+      "first_seen_at": "...",
+      "last_seen_at": "...",
+      "last_accessed_at": "...",
+      "source_turn_ids": ["..."],
+      "status": "candidate"
+    }
+  ],
+  "unstructured_notes": [
+    {
+      "text": "User is designing a minimal conversational agent loop.",
+      "evidence_count": 4,
+      "last_seen_at": "..."
+    }
+  ]
+}</code></pre>
+
+    <h3>7.3 Long-Term Memory</h3>
+    <p>
+      Long-term memory is semi-structured: a small set of fields for common durable preferences plus an unstructured section
+      for useful information that does not yet deserve a formal schema.
+    </p>
+
+    <pre><code>{
+  "structured": {
+    "language_preferences": [],
+    "response_style": [],
+    "interaction_preferences": [],
+    "ongoing_projects": [],
+    "stable_personal_preferences": []
+  },
+  "unstructured": [],
+  "conflict_log": []
+}</code></pre>
+  </section>
+
+  <section>
+    <h2>8. Memory Read and Write Policy</h2>
+    <h3>Read Trigger</h3>
+    <p>Retrieve memory only when one of the following is true:</p>
+    <ul>
+      <li>The current turn depends on a stable preference not present in the conversation window.</li>
+      <li>The agent is uncertain between multiple plausible response styles or interpretations.</li>
+      <li>The user refers to a prior durable topic, project, or preference outside the active window.</li>
+    </ul>
+
+    <h3>Write Trigger</h3>
+    <p>An observation becomes an intraday candidate when:</p>
+    <ul>
+      <li>The user explicitly states a preference or durable fact.</li>
+      <li>The same preference appears repeatedly in the conversation.</li>
+      <li>The user corrects the agent in a way that is likely to matter in future interactions.</li>
+      <li>A recurring project or context is clearly ongoing rather than incidental.</li>
+    </ul>
+
+    <p class="small">
+      A single casual remark should normally remain in the conversation history and should not be persisted.
+    </p>
+  </section>
+
+  <section>
+    <h2>9. Daily Compaction</h2>
+    <p>
+      Once per 24-hour cycle, a compaction job inspects the intraday memory and compares it with long-term memory.
+      It does not rewrite or summarize the entire memory store.
+    </p>
+
+    <h3>Compaction Operations</h3>
+    <ol>
+      <li><strong>Promote:</strong> Create a new long-term entry when a candidate is sufficiently stable and absent from long-term memory.</li>
+      <li><strong>Reinforce:</strong> Increase confidence or update metadata when the candidate agrees with an existing long-term entry.</li>
+      <li><strong>Conflict:</strong> Record a contradiction when a new stable preference disagrees with an existing one.</li>
+      <li><strong>Update:</strong> Replace or supersede an old preference only when the new evidence is explicit and strong.</li>
+      <li><strong>Discard:</strong> Delete temporary, weak, duplicated, or irrelevant intraday candidates.</li>
+      <li><strong>Forward:</strong> Carry unresolved candidates into the next day's intraday file when more evidence is needed.</li>
+    </ol>
+
+    <pre><code>for candidate in intraday.entries:
+    existing = find_matching_long_term_entry(candidate)
+
+    if not is_stable(candidate):
+        discard_or_forward(candidate)
+
+    elif existing is None:
+        create_long_term_entry(candidate)
+
+    elif agrees(candidate, existing):
+        reinforce(existing, candidate)
+
+    else:
+        append_conflict_log(existing, candidate)
+
+        if candidate_is_explicit_and_stronger(candidate, existing):
+            supersede(existing, candidate)
+        else:
+            retain_both_until_resolved()</code></pre>
+  </section>
+
+  <section>
+    <h2>10. Suggested Stability Heuristics</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Signal</th>
+          <th>Weight</th>
+          <th>Example</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Explicit preference statement</td>
+          <td>High</td>
+          <td>“I prefer concise answers.”</td>
+        </tr>
+        <tr>
+          <td>Direct correction</td>
+          <td>High</td>
+          <td>“Do not ask me that kind of meta-question.”</td>
+        </tr>
+        <tr>
+          <td>Repeated behavior across turns</td>
+          <td>Medium–High</td>
+          <td>User repeatedly requests simpler architecture.</td>
+        </tr>
+        <tr>
+          <td>Repeated behavior across days</td>
+          <td>Very High</td>
+          <td>The same preference recurs in multiple sessions.</td>
+        </tr>
+        <tr>
+          <td>One-off contextual statement</td>
+          <td>Low</td>
+          <td>“I am tired today.”</td>
+        </tr>
+        <tr>
+          <td>Agent inference without confirmation</td>
+          <td>Very Low</td>
+          <td>Inferred personality trait from one response.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      These weights may be implemented numerically, but the initial version can use a small set of discrete labels:
+      <span class="mono">weak</span>, <span class="mono">candidate</span>, <span class="mono">stable</span>, and
+      <span class="mono">conflicted</span>.
+    </p>
+  </section>
+
+  <section>
+    <h2>11. Tool Interface</h2>
+    <pre><code>read_memory(
+  user_id,
+  query,
+  limit = 5
+) -> MemoryEntry[]
+
+write_intraday_memory(
+  user_id,
+  observation,
+  type,
+  source_turn_ids
+) -> MemoryEntry
+
+run_daily_compaction(
+  user_id,
+  date
+) -> CompactionReport</code></pre>
+
+    <h3>Implementation Principle</h3>
+    <p>
+      The chat model should not receive the complete memory store. The retrieval layer returns only the smallest relevant subset.
+      This keeps prompts short and reduces the chance that stale memory dominates the active conversation.
+    </p>
+  </section>
+
+  <section>
+    <h2>12. Turn-Level Processing Contract</h2>
+    <pre><code>function handleTurn(userId, userMessage):
+    history = loadSlidingWindow(userId)
+
+    memoryQuery = detectMemoryNeed(history, userMessage)
+
+    if memoryQuery is not null:
+        relevantMemory = readMemory(userId, memoryQuery)
+    else:
+        relevantMemory = []
+
+    prompt = buildPrompt(
+        SYSTEM_PROMPT,
+        relevantMemory,
+        history,
+        userMessage
+    )
+
+    modelOutput = generate(prompt)
+
+    assistantText = modelOutput.response
+    memoryCandidates = modelOutput.memory_candidates
+
+    appendConversation(userId, userMessage, assistantText)
+
+    for candidate in memoryCandidates:
+        if passesWriteGate(candidate):
+            writeIntradayMemory(userId, candidate)
+
+    return assistantText</code></pre>
+
+    <p>
+      In production, memory candidate extraction may be produced in a hidden structured output channel or by a separate lightweight classifier.
+      It should never appear in the user-visible response.
+    </p>
+  </section>
+
+  <section>
+    <h2>13. Failure Modes and Guards</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Failure Mode</th>
+          <th>Guard</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Agent sounds like a therapist</td>
+          <td>Ban clinical phrasing and meta-choice questions; prefer ordinary conversational language.</td>
+        </tr>
+        <tr>
+          <td>Agent asks too many questions</td>
+          <td>Maximum one primary open-ended question per turn.</td>
+        </tr>
+        <tr>
+          <td>Agent gives advice too early</td>
+          <td>Require an explicit or strongly implied problem-solving signal.</td>
+        </tr>
+        <tr>
+          <td>Agent mechanically repeats keywords</td>
+          <td>Reflect the meaning or emotion, not the exact wording.</td>
+        </tr>
+        <tr>
+          <td>Temporary remarks become permanent memory</td>
+          <td>Write to intraday candidates first; promote only during daily compaction.</td>
+        </tr>
+        <tr>
+          <td>Memory conflicts silently overwrite history</td>
+          <td>Keep a conflict log and require stronger explicit evidence before superseding.</td>
+        </tr>
+        <tr>
+          <td>Memory bloats the prompt</td>
+          <td>Retrieve only topically relevant entries and enforce a strict result limit.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>14. Evaluation Criteria</h2>
+    <h3>Conversation Quality</h3>
+    <ul>
+      <li>The user voluntarily continues the same topic.</li>
+      <li>The response demonstrates understanding without parroting.</li>
+      <li>The response does not prematurely redirect toward solutions.</li>
+      <li>The next prompt feels natural in ordinary conversation.</li>
+      <li>The agent follows one dominant thread.</li>
+    </ul>
+
+    <h3>Memory Quality</h3>
+    <ul>
+      <li>Persisted memories are useful in future conversations.</li>
+      <li>Temporary states are rarely promoted.</li>
+      <li>Conflicting preferences are visible and recoverable.</li>
+      <li>Long-term memory grows slowly.</li>
+      <li>Memory retrieval improves relevance without making the response feel overly personalized or intrusive.</li>
+    </ul>
+
+    <h3>Suggested Metrics</h3>
+    <ul>
+      <li>Conversation continuation rate.</li>
+      <li>Average number of user turns per session.</li>
+      <li>Premature-advice rate.</li>
+      <li>Multi-question rate.</li>
+      <li>Memory precision: percentage of stored memories judged useful and correct.</li>
+      <li>Memory conflict resolution accuracy.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>15. Minimal Viable Implementation</h2>
+    <ol>
+      <li>Use one system prompt implementing the hidden three-step loop.</li>
+      <li>Pass a sliding window of recent conversation turns on every inference.</li>
+      <li>Add one intraday JSON or text-backed memory file per user.</li>
+      <li>Expose two online operations: relevant memory read and candidate memory write.</li>
+      <li>Run one daily compaction job that incrementally updates long-term memory.</li>
+      <li>Do not add planners, vector graphs, multiple agents, or continuous memory rewriting until evaluation shows a real need.</li>
+    </ol>
+    <div class="principle">
+      The simplest correct architecture is: one prompt, one conversational loop, one sliding window,
+      one intraday memory, one long-term memory, and one daily compaction pass.
+    </div>
+  </section>
+</main>
+</body>
+</html>
