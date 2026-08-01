@@ -6,7 +6,9 @@
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-3776ab.svg)
 ![Languages: en · zh-CN · zh-TW · ja](https://img.shields.io/badge/languages-en_US%20·%20zh_CN%20·%20zh_TW%20·%20ja_JP-6b6b6b.svg)
 
-**An AI that actually listens — and remembers.**
+**deep-listener** · 深度倾听者 · 深度傾聽者 · 深い聞き手
+
+**An AI that's a good listener.**
 
 Turn Claude into a companion you can talk *to*, not just ask. `deep-listener` makes
 you feel heard: it catches what actually matters to you, reflects it back, and
