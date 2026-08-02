@@ -50,6 +50,13 @@
 
 <hr>
 
+<!-- ENTRY: full sweep -->
+<div class="entry win">
+  <div class="date">Phase 1 · run-0002</div>
+  <div class="etitle">Full sweep: the signal holds at scale, all 4 languages <span class="kind win">result</span></div>
+  <p><strong>18 train personas × 2 models × ~5 turns (36 conversations, 144 scored turns).</strong> The n=1 run-0001 result held completely: <strong>deep-listener net_score +1.51 / deepen_rate 1.00</strong> vs. <strong>default Claude −2.19 / 0.36</strong>; probe 0.01 vs 0.94; advice 0.00 vs 0.86. It wins on <em>every language</em> (deepen 1.00 in en / zh_CN / zh_TW / ja), <em>every emotion band</em> (joy → excited → lonely → quiet → undervalued), and <em>every criterion</em> — with no training. A notable baseline finding: a plain assistant's probing/advising hurts most in ja_JP (deepen 0.06) and least in zh_CN (0.69). Ran via a Workflow (generate → judge pipeline, 36 cells). Full analysis: <a href="../research/run-0002-full-sweep.html">run-0002-full-sweep.html</a>. Honest caveats: single Claude judge (self-preference risk), plain baseline, deepen ceiling at 1.00.</p>
+</div>
+
 <!-- ENTRY: persona framing -->
 <div class="entry finding">
   <div class="date">Phase 1 · T0 (/dl-test)</div>
