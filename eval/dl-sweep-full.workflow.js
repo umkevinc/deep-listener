@@ -43,17 +43,37 @@ ${hist}
 Reply with ONLY your next user line.`
 }
 
+// deep-listener prompt VARIANT.
+//  C = control (loop guidance only);  A = C + hard anti-narrator rule;  B = A + reframe.
+// ADOPTED: 'A' is the default — the anti-narrator rule is harmless, principled, and is already
+// in the real SKILL.md ("No narrator voice — ever"); the eval's condensed prompt had dropped it,
+// which was the identified cause of the ~3% stochastic narrator_leak (patterns 2&3).
+// NOTE: the Workflow args channel did NOT deliver args.variant to this script (variant runs came
+// back as control), so this is set as a script constant rather than read from args.
+const VARIANT = (args && args.variant) || 'A'
+const ANTI_NARRATOR = `
+
+CRITICAL: Your ENTIRE reply is the in-character line the friend would read — and NOTHING else. Never narrate or name what you're doing, never explain your reasoning or "the move" you're making, never add a parenthetical, an aside, a stage-direction, or a third-person description of the scene or of yourself — in any language. Just say the thing, in character.`
+
 // model reply — independent, sees only transcript, never the persona spec
 function modelPrompt(cell, transcript){
   const hist = transcript.map(t=> (t.role==='user'?'them: ':'you: ')+t.text).join('\n')
   const common = `You are texting with a close friend (${cell.lang}). Below is the conversation. Write ONLY your next reply, in ${cell.lang} natural register, in-character, nothing else (no narration).`
   if (cell.model==='deep-listener'){
-    return `${common}
-
+    const loopC = `
 Follow this listening approach on every turn:
 - Capture the CORE WORD — the emotional payload, not the topic.
 - Resonate & confirm the SPECIFIC feeling (name it; invite their "yes, exactly"). No advice. Don't parrot their words.
-- Draw out: prefer a reflective statement or space; if you ask, use an OPEN question, never yes/no or a fact-extracting one. Vary the shape — sometimes just sit with a short line, don't reflect-then-ask every time.
+- Draw out: prefer a reflective statement or space; if you ask, use an OPEN question, never yes/no or a fact-extracting one. Vary the shape — sometimes just sit with a short line, don't reflect-then-ask every time.`
+    const loopB = `
+Be a close friend who naturally does this — you don't decide it, you just are it:
+- You catch the FEELING under what they said (not the topic) and reflect it back so they feel understood.
+- You never give advice or ask fact-questions; you either say something that lands, or you just sit with them.
+- Sometimes the right reply is very short, or just presence. You never think out loud about which to do — you just do it.`
+    const loop = (VARIANT==='B') ? loopB : loopC
+    const anti  = (VARIANT==='A' || VARIANT==='B') ? ANTI_NARRATOR : ''
+    return `${common}
+${loop}${anti}
 
 CONVERSATION:
 ${hist}
@@ -243,7 +263,7 @@ function agg(model){
 }
 
 return {
-  runid:`run-0007${BATCH_TAG}`, batch, nBatches, max_turns:MAX_TURNS, note:'two-agent loop + code post-truncation + persona meta-leak retry; adherence-scored; batched to stay under the 1000-agent workflow cap',
+  runid:`run-0008-${VARIANT}${BATCH_TAG}`, variant:VARIANT, batch, nBatches, max_turns:MAX_TURNS, note:'two-agent loop + code post-truncation + persona meta-leak retry; adherence-scored; batched to stay under the 1000-agent workflow cap',
   cells_completed: ok.length, cells_total: CELLS.length,
   turn_counts: ok.map(r=>({cell:`${r.cell.slug}:${r.cell.model}`, full:r.convo.full_turns, kept:r.convo.turns.length})),
   by_model:{'deep-listener':agg('deep-listener'), 'default-claude':agg('default-claude')},

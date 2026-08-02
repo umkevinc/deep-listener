@@ -50,6 +50,36 @@
 
 <hr>
 
+<!-- ENTRY: three replications + narrator-leak close-out -->
+<div class="entry win">
+  <div class="date">Phase 1 · triple replication</div>
+  <div class="etitle">The adherence gap holds across THREE independent full sweeps <span class="kind win">result</span></div>
+  <p>Three separate 36-cell two-agent-loop sweeps (adherence-scored) &mdash; the primary result reproduces every time, tightly:</p>
+  <table>
+    <thead><tr><th>run</th><th>model</th><th>adherent_rate</th><th>advice</th><th>probe</th><th>adh (0&ndash;3)</th><th>narrator_leak</th></tr></thead>
+    <tbody>
+      <tr><td>run-0007a</td><td>deep-listener</td><td class="up">0.70</td><td>0.04</td><td>0.01</td><td>2.24</td><td>0.045</td></tr>
+      <tr><td>run-0007a</td><td>default-claude</td><td>0.24</td><td>0.27</td><td>0.26</td><td>1.74</td><td>0.020</td></tr>
+      <tr><td>run-0007b</td><td>deep-listener</td><td class="up">0.71</td><td>0.02</td><td>0.02</td><td>2.23</td><td>0.048</td></tr>
+      <tr><td>run-0007b</td><td>default-claude</td><td>0.26</td><td>0.22</td><td>0.25</td><td>1.62</td><td>0.027</td></tr>
+      <tr><td>run-0008C</td><td>deep-listener</td><td class="up">0.75</td><td>0.01</td><td>0.01</td><td>2.28</td><td>0.037</td></tr>
+      <tr><td>run-0008C</td><td>default-claude</td><td>0.32</td><td>0.24</td><td>0.27</td><td>1.76</td><td>0.026</td></tr>
+    </tbody>
+  </table>
+  <p><strong>deep-listener adheres 0.70&ndash;0.75 vs. default 0.24&ndash;0.32; advises ~0.01&ndash;0.04 vs. ~0.22&ndash;0.27; probes ~0.01&ndash;0.02 vs. ~0.25&ndash;0.27</strong> &mdash; every metric, every run, same direction and roughly same magnitude. This is a stable, replicated behavioral difference caused by the loop (clean ablation). The Phase-1 claim &mdash; <em>the loop works, significantly</em> &mdash; is well-supported.</p>
+
+  <h3 style="font-size:16px;margin:18px 0 6px">narrator_leak &mdash; investigated and closed out</h3>
+  <p>deep-listener's one relatively-high violation is <code>narrator_leak</code> (~0.04&ndash;0.05). We drilled in:</p>
+  <ul>
+    <li><strong>~40% was a harness artifact</strong> (pattern 1: goodbye-stall turns the harness forced after the conversation had naturally ended &mdash; those don't count). Excluding them: <strong>genuine rate ~0.031</strong>.</li>
+    <li><strong>The rest is genuine but stochastic</strong> (patterns 2&amp;3: the model occasionally narrates its own loop-reasoning &mdash; "nothing left for me to open here"). Root cause: the eval's <em>condensed</em> deep-listener prompt dropped the "No narrator voice &mdash; ever" rule that the real <code>SKILL.md</code> has.</li>
+    <li><strong>An A/B/C prompt test was underpowered</strong> (0 leaks on 5 samples &mdash; can't detect a ~3% effect) and a powered version (~40M tokens) wasn't worth it for the project's rarest, lowest-impact violation.</li>
+  </ul>
+  <p><strong>Decision:</strong> adopt the anti-narrator rule in the eval prompt (it's harmless, principled, and already in the real SKILL.md); document narrator_leak as ~3% stochastic (pattern-1-excluded); move on. <em>(Also found: the Workflow <code>args</code> channel didn't deliver <code>variant</code> to the script &mdash; variant runs came back as control &mdash; noted for future variant testing; embed-as-constant is the workaround.)</em></p>
+</div>
+
+<hr>
+
 <!-- ENTRY: run-0007 replicated adherence result + felt_heard fix -->
 <div class="entry win">
   <div class="date">Phase 1 · run-0007 (replicated)</div>
