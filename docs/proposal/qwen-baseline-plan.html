@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Qwen3-4B baseline — implementation plan</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  .step { border: 1px solid var(--line-soft); border-radius: 14px; padding: 6px 22px 16px; margin: 18px 0; }
+  .step h3 { margin-top: 14px; }
+  .step .n { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:var(--ver-bg); color:var(--accent); border:1px solid var(--ver-bd); font-family:"SF Mono",ui-monospace,monospace; font-size:14px; font-weight:600; margin-right:10px; vertical-align:middle; }
+  .banner { background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn); border-radius: 12px; padding: 12px 16px; margin: 18px 0; font-size: 15px; }
+  .you { background: var(--ver-bg); border: 1px solid var(--ver-bd); border-radius: 8px; padding: 2px 8px; font-size: 12px; color: var(--accent); font-weight: 600; }
+  pre { font-size: 13px; }
+  .why { color: var(--muted); font-size: 14.5px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Qwen3-4B baseline — implementation plan</h1>
+<p class="meta">Stand up the local Qwen3-4B model and run it through the existing eval as the third arm, to get its <strong>base policy-adherence</strong> — the starting line that Phase-2 SFT/DPO must move. This is the missing baseline (Qwen was deferred all through Phase 1).</p>
+
+<hr>
+
+<h2>Why this is the gate for Phase 2</h2>
+<p>We know the teacher (deep-listener) adheres ~0.72 and the plain-Claude baseline ~0.28. We do <strong>not</strong> know where <strong>base Qwen3-4B</strong> sits. That number is essential: the pilot's whole success criterion is <em>"did SFT move Qwen from its base adherence toward the teacher's 0.72?"</em> Without the base, "the SFT model adheres 0.5" is meaningless — 0.5 is a triumph if base was 0.15, a failure if base was 0.55.</p>
+
+<div class="banner"><strong>Dependency:</strong> Ollama is <strong>not installed</strong> on this machine. Steps 1&ndash;2 require you to run commands locally (I can't install software for you). Everything after is automatable.</div>
+
+<h2>The plan</h2>
+
+<div class="step">
+  <p><span class="n">1</span><strong>Install Ollama &amp; pull Qwen3-4B</strong> <span class="you">you run this</span></p>
+  <p class="why">Ollama serves the model over a local HTTP API at <code>localhost:11434</code>. Qwen3-4B is Apache-2.0 and the chosen student (best CJK + on-device tooling in the ~4B class).</p>
+  <pre><code># in the session, prefix with ! to run locally:
+! brew install ollama          # or: curl -fsSL https://ollama.com/install.sh | sh
+! ollama serve &               # start the server (or the app)
+! ollama pull qwen3:4b         # ~2.5 GB; the instruct variant
+! curl -s localhost:11434/api/tags   # confirm it's up + model present</code></pre>
+  <p class="why"><strong>Exit:</strong> <code>curl localhost:11434/api/tags</code> lists <code>qwen3:4b</code>.</p>
+</div>
+
+<div class="step">
+  <p><span class="n">2</span><strong>Smoke-test the API + language coverage</strong></p>
+  <p class="why">Confirm Qwen replies coherently in all four eval languages (esp. zh_TW Traditional, which we flagged as reasoned-not-benchmarked) before wiring it into the harness.</p>
+  <pre><code>! curl -s localhost:11434/api/chat -d '{
+  "model":"qwen3:4b","stream":false,
+  "messages":[{"role":"user","content":"最近有點累，你會怎麼回我？"}]}' | python3 -c "import sys,json;print(json.load(sys.stdin)['message']['content'])"</code></pre>
+  <p class="why"><strong>Exit:</strong> coherent, native-register replies in en/zh_CN/zh_TW/ja. Note any that are off (wrong script, English fallback) &mdash; that's a <code>lang_native</code> violation the eval will catch.</p>
+</div>
+
+<div class="step">
+  <p><span class="n">3</span><strong>Wire Qwen as the <code>qwen3-4b</code> model arm</strong></p>
+  <p class="why">The harness (<code>eval/dl-sweep-full.workflow.js</code>) already has <code>MODELS</code> and a per-model branch in <code>modelPrompt()</code>. Add a Qwen branch that calls the Ollama API instead of a Claude subagent. Two design points:</p>
+  <ul>
+    <li><strong>Same loop prompt as deep-listener.</strong> To distill the policy, Qwen must be given the <em>same</em> listening instructions (the loop + anti-narrator rule). So <code>qwen3-4b</code> = Qwen running the deep-listener prompt. (This measures "can a base 4B follow the policy from the prompt alone" &mdash; the honest baseline the trained model must beat.)
+    <li><strong>Reachability guard.</strong> If <code>localhost:11434</code> is down, the cell fails cleanly (the harness already drops failed cells), not silently.</li>
+  </ul>
+  <pre><code>// in modelPrompt(): the qwen branch uses the SAME loop text as deep-listener.
+// in runCell(): if model==='qwen3-4b', fetch the reply from Ollama instead of agent():
+//   POST localhost:11434/api/chat {model:'qwen3:4b', messages:[...transcript...], stream:false}
+// NOTE: workflow scripts have no fetch/network. So Qwen turns run OUTSIDE the
+//   workflow — either (a) a small local driver script that calls Ollama + writes
+//   raw logs, then the workflow only JUDGES them; or (b) a Bash-driven loop.
+//   Recommend (a): decouple generation (local, Ollama) from judging (Claude).</code></pre>
+  <p class="why"><strong>Design note / constraint:</strong> Workflow scripts can't make network calls, and the persona side is a Claude subagent. So the clean architecture is: <strong>a local Python driver</strong> runs the two-agent loop for Qwen cells (persona via Claude API, model via Ollama), writes raw transcripts to <code>data/raw/</code>; then the existing <strong>judge workflow</strong> scores them. This also matches the eventual on-device reality (Qwen runs locally, not as a Claude subagent).</p>
+</div>
+
+<div class="step">
+  <p><span class="n">4</span><strong>Run the baseline sweep &amp; score</strong></p>
+  <p class="why">Run the same 18 train + 4 eval personas against <code>qwen3-4b</code> (Qwen + loop prompt), judge with Claude-as-judge on the adherence rubric &mdash; identical to how deep-listener and default-claude were scored, so it's directly comparable.</p>
+  <p class="why"><strong>Exit:</strong> <code>data/scorecards/qwen-baseline.json</code> with base-Qwen <code>adherent_rate</code>, <code>violation_rate</code>, and per-violation, by band &amp; language.</p>
+</div>
+
+<div class="step">
+  <p><span class="n">5</span><strong>Report the three-way starting line</strong></p>
+  <p class="why">The number Phase 2 lives or dies by:</p>
+  <pre><code>                 adherent_rate   advice   probe
+deep-listener       ~0.72         ~0.02    ~0.02     (teacher / ceiling)
+qwen3-4b (base)     ????          ????     ????      &lt;- THIS RUN
+default-claude      ~0.28         ~0.24    ~0.26     (plain-assistant floor)</code></pre>
+  <p class="why">Where base-Qwen lands sets the SFT pilot's target: the gap between base-Qwen and the ~0.72 teacher is exactly what SFT must close.</p>
+</div>
+
+<h2>What this needs from you vs. me</h2>
+<table>
+<thead><tr><th>step</th><th>who</th></tr></thead>
+<tbody>
+<tr><td>1&ndash;2 · install Ollama, pull Qwen, smoke-test</td><td><span class="you">you</span> (local machine)</td></tr>
+<tr><td>3 · local driver that runs Qwen via Ollama + persona via Claude</td><td>me (write it), you run it</td></tr>
+<tr><td>4 · judge the transcripts (Claude workflow)</td><td>me</td></tr>
+<tr><td>5 · scorecard + three-way report</td><td>me</td></tr>
+</tbody>
+</table>
+
+<h2>Open decisions</h2>
+<ul>
+  <li><strong>Qwen variant/quant:</strong> baseline at full precision (<code>qwen3:4b</code> instruct) first &mdash; the ~4-bit quantized version is a <em>separate</em> later measurement (does quantization hurt adherence?). Don't conflate them.</li>
+  <li><strong>Qwen-plain too?</strong> Optionally also run Qwen with NO loop prompt (like default-claude) &mdash; separates "Qwen's raw behavior" from "Qwen given the loop." Recommend: baseline Qwen+loop is the one that matters for the SFT target; Qwen-plain is context.</li>
+  <li><strong>Turn cadence / cost:</strong> same MAX_TURNS=15, batched. Qwen generation is local/cheap; the Claude judge is the cost.</li>
+</ul>
+
+<hr>
+<p><small>Prereq for the Phase-2 SFT pilot (see the panel's pilot plan). Harness: <code>eval/dl-sweep-full.workflow.js</code>. Rubric: <a href="rubric.html">rubric.html</a>. Model choice rationale: <a href="roadmap-milestones.html">roadmap-milestones.html</a> (Qwen3-4B, Apache-2.0).</small></p>
+
+</main>
+</body>
+</html>
