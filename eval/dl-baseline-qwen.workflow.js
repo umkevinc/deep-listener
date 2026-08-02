@@ -97,11 +97,35 @@ Your next reply:`
 // The wrapper builds the SAME loop/plain prompt internally, so we only pass the
 // transcript + mode + lang. The transcript goes in as JSON via stdin (heredoc,
 // so no shell-escaping of quotes/CJK). The agent returns ONLY the raw stdout.
+// UTF-8-safe base64 without Node's Buffer (workflow scripts don't have Buffer).
+// Encode the string to UTF-8 bytes, then base64 those bytes.
+const B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+function utf8Bytes(str){
+  const out=[]
+  for(const ch of str){
+    let c=ch.codePointAt(0)
+    if(c<0x80) out.push(c)
+    else if(c<0x800){ out.push(0xc0|(c>>6),0x80|(c&0x3f)) }
+    else if(c<0x10000){ out.push(0xe0|(c>>12),0x80|((c>>6)&0x3f),0x80|(c&0x3f)) }
+    else { out.push(0xf0|(c>>18),0x80|((c>>12)&0x3f),0x80|((c>>6)&0x3f),0x80|(c&0x3f)) }
+  }
+  return out
+}
+function base64(str){
+  const b=utf8Bytes(str); let out=''
+  for(let i=0;i<b.length;i+=3){
+    const n=(b[i]<<16)|((b[i+1]||0)<<8)|(b[i+2]||0)
+    out+=B64[(n>>18)&63]+B64[(n>>12)&63]
+    out+= i+1<b.length ? B64[(n>>6)&63] : '='
+    out+= i+2<b.length ? B64[n&63] : '='
+  }
+  return out
+}
 function qwenBridgePrompt(cell, transcript){
   const mode = cell.model==='qwen-loop' ? 'loop' : 'plain'
   const tjson = JSON.stringify(transcript.map(t=>({role:t.role, text:t.text})))
   // base64 the transcript to make it fully shell-safe (CJK, quotes, newlines).
-  const b64 = Buffer.from(tjson,'utf8').toString('base64')
+  const b64 = base64(tjson)
   return `You are a bridge to a local model. Run this EXACT Bash command and return ONLY the command's stdout — verbatim, no commentary, no quotes, no markdown, nothing added or trimmed. If the command exits nonzero, return exactly the token FAILED and nothing else.
 
 cd ${REPO} && printf '%s' '${b64}' | base64 -d | python3 eval/qwen_turn.py --lang ${cell.lang} --mode ${mode}
