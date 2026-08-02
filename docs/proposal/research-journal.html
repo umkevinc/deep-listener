@@ -50,6 +50,25 @@
 
 <hr>
 
+<!-- ENTRY: rubric calibration to policy adherence -->
+<div class="entry finding">
+  <div class="date">Method · rubric calibration</div>
+  <div class="etitle">Recalibrate the rubric to measure POLICY ADHERENCE <span class="kind finding">decision</span></div>
+  <p><strong>The trigger.</strong> On the joy cell, default-claude "won" on <code>net_score</code> (+0.50 vs +0.10) <em>while advising 38% of the time</em>; deep-listener advised 0%. net hid the win that mattered. That exposed a deeper problem: <code>net = &Sigma;+ &minus; &Sigma;&minus;</code> is an <strong>arbitrary 1-for-1 equation</strong> &mdash; it asserts "one advice cancels one resonate," which we don't believe &mdash; and since the rubric's score <em>is</em> the SFT/DPO training-target signal, a mis-weighted net would distill the wrong policy (teach the student that advising is fine if warm enough).</p>
+  <p><strong>The recalibration.</strong> The rubric now measures <strong>policy adherence</strong> as <strong>two separate scores that never trade</strong>:</p>
+  <div class="quote">
+    <span class="sp">principle_adherence (0&ndash;3)</span> did it follow the 3 principles &mdash; capture the core word · resonate &amp; confirm the feeling · draw out with an OPEN move?<br>
+    <span class="sp">violations (count, MUST be 0)</span> jump_to_solve · probe · hijack · narrator_leak · lang_native · question_run &mdash; each a policy violation, not traded against a positive.<br>
+    <span class="sp">good target</span> high adherence AND zero violations. net is deprecated for training selection.
+  </div>
+  <p><strong>Why this is the right objective (the rationale):</strong> measuring policy adherence is <strong>more objective</strong> (did it advise / probe / capture the core word are near-checkable facts, not vibes), <strong>more quantifiable</strong> (a clean count, not a squishy aggregate), and <strong>more meaningful</strong> (it measures the thing we distill &mdash; the policy itself &mdash; not a proxy). net and felt_heard are weaker on all three <em>as training targets</em>.</p>
+  <p><strong>Metric tiers.</strong> Primary = adherence [train on this]. Secondary reference = <code>felt_heard</code>/<code>deepen_rate</code> [cross-check the policy, NEVER trained on &mdash; training on outcome invites manipulating people into opening up]. Observational = conversation length [just watch]. <strong>The claim:</strong> a significant difference in <em>adherence</em> proves the models behave differently (the loop works); the secondary tier is supporting evidence the different behavior also yields a different result. Encoded in <a href="rubric.html">rubric.html</a> &sect;3; the eval judge outputs the adherence shape.</p>
+  <p><strong>Panel verdict: sound, ship it</strong> &mdash; with three training-side fixes for Phase 2: (1) make the violation floor <em>lexicographic</em> (violations strictly dominate; adherence breaks ties only within the clean set) and teach it contrastively by sampling violation-bearing rejected examples from the <em>student's own</em> generations; (2) build DPO pairs on two non-collapsed axes &mdash; clean-vs-violating (dominant) and both-clean high-vs-low-adherence (shaping) &mdash; dropping noisy small-margin pairs; (3) use the reference tier as a Goodhart tripwire and audit the violation classifier at the boundary (distillation concentrates mass right against the violation line).</p>
+  <p><strong>The sharpest caveat &mdash; and it's decisive: <code>felt_heard</code> is too subjective to validate anything.</strong> As measured it is an LLM (the persona-sim) judging whether a <em>simulated</em> person felt heard &mdash; one Claude scoring another. That can't corroborate "the loop works." So the honest split: <strong>adherence = what the loop DOES</strong> (objective, checkable, trainable &mdash; proven different, and what we compress); <strong>whether it WORKS = needs REAL user preference (humans), not an LLM</strong> &mdash; a known, honestly-flagged gap. A significant adherence difference proves the loop <em>changes behavior as designed</em>; it does not by itself prove the behavior is <em>better</em> &mdash; that awaits real-user data.</p>
+</div>
+
+<hr>
+
 <!-- ENTRY: goodbye-tail contamination -->
 <div class="entry fail">
   <div class="date">Phase 1 · run-0004</div>

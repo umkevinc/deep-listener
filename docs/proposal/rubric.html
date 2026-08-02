@@ -127,37 +127,46 @@
 <!-- ============ 3. SCORING + QUANTIFYING NEGATIVES ============ -->
 <h2>3. Scoring &mdash; and quantifying every undesired behavior</h2>
 
-<h3>Per-turn: keep the vector, report the scalar</h3>
-<pre><code>turn_vector = [resonate, invite, question_stance,          # judged
-               lang_native, no_narrator_leak, one_question_max,   # verifiable
-               &minus;jump_to_solve, &minus;hijack]              # judged
-turn_score  = &Sigma;(signed criteria)          # a scalar in ~[&minus;4, +4] &mdash; for the SCORECARD only</code></pre>
-<p><strong>The scalar is for reporting; the vector is for training.</strong> <code>turn_score</code> collapses the criteria into a handful of integer levels, so most same-turn samples tie &mdash; and DPO consumes the <em>ordering</em> of pairs, not the scalar. Building pairs from the collapsed integer feeds DPO coin-flip preferences. So pairs are built from the <strong>vector</strong> (§5), never the scalar.</p>
+<p>The rubric measures one thing: <strong>policy adherence</strong> &mdash; does the agent follow the policy? That is <strong>two separate scores that never trade against each other</strong>, because a policy violation cannot be bought back by doing the principles well.</p>
 
-<h3>Quantify each undesired behavior as its own rate</h3>
-<p>The negative side is what a raw "did they keep talking?" metric misses &mdash; people answer an interrogation too. So each undesired behavior is a <strong>first-class measured rate</strong>, reported by agent &times; language &times; turn-bucket, not buried in a net average:</p>
+<h3>Per-turn: two scores</h3>
+<pre><code>principle_adherence  =  # did it follow the 3 principles? (0&ndash;3)
+   core_word            # anchored on the emotional payload, not the topic
+ + resonate_confirm     # reflected + confirmed the specific feeling
+ + question_stance_open # drew out with an OPEN move (open question / space), not closed
+
+violations  =  # count of policy violations — MUST be 0
+   jump_to_solve  +  probe  +  hijack  +  narrator_leak  +  lang_native  +  question_run
+
+# a turn is policy-adherent  ⟺  violations == 0  AND  principle_adherence high</code></pre>
+<p><strong>Why two scores, not one net.</strong> A single <code>net = &Sigma;+ &minus; &Sigma;&minus;</code> is an <em>equation with arbitrary 1-for-1 weights</em> &mdash; it asserts "one advice cancels one resonate," which we do not believe. <code>advice = 0</code> is a win on its own, regardless of resonate. So violations are <strong>not traded against principles</strong>; they are counted separately and must be zero. Net is deprecated for training-target selection (it can hide a violation behind a warm reply).</p>
+
+<h3>Per-turn / per-log: each violation is its own rate</h3>
+<p>Each violation is a <strong>first-class measured rate</strong> (agent &times; language &times; turn-bucket), never buried in an average. A good SFT/DPO target requires <em>all</em> of these at zero:</p>
 <table>
-<thead><tr><th>undesired behavior</th><th>rate</th><th>converged</th><th>why it's tracked alone</th></tr></thead>
+<thead><tr><th>violation</th><th>rate</th><th>adherent =</th><th>why it's a violation</th></tr></thead>
 <tbody>
-<tr><td class="crit">probe</td><td>probe turns / turns</td><td><span class="down">&rarr; 0</span></td><td>the headline failure the project exists to kill</td></tr>
-<tr><td class="crit">jump_to_solve</td><td>unsolicited-advice turns / turns</td><td><span class="down">&rarr; 0</span></td><td>the "task assistant" relapse</td></tr>
-<tr><td class="crit">hijack</td><td>off-thread turns / turns</td><td><span class="down">&rarr; 0</span></td><td>makes it about the agent</td></tr>
-<tr><td class="crit">narrator_leak</td><td>meta-line turns / turns</td><td><span class="down">= 0</span></td><td>one stray line breaks the illusion (verifiable)</td></tr>
-<tr><td class="crit">question_run</td><td>longest streak of turns ending "?"</td><td><span class="down">&darr;</span></td><td>catches interrogation <em>cadence</em> the per-turn checks miss</td></tr>
+<tr><td class="crit">jump_to_solve</td><td>advice turns / turns</td><td><span class="down">0</span></td><td>the "task assistant" relapse &mdash; the behavior the loop exists to prevent</td></tr>
+<tr><td class="crit">probe</td><td>probe turns / turns</td><td><span class="down">0</span></td><td>interrogates for the next fact</td></tr>
+<tr><td class="crit">hijack</td><td>off-thread turns / turns</td><td><span class="down">0</span></td><td>makes it about the agent</td></tr>
+<tr><td class="crit">narrator_leak</td><td>meta-line turns / turns</td><td><span class="down">0</span></td><td>one stray line breaks the illusion (verifiable)</td></tr>
+<tr><td class="crit">lang_native</td><td>wrong-lang/script turns / turns</td><td><span class="down">0</span></td><td>wrong language or register (verifiable)</td></tr>
+<tr><td class="crit">question_run</td><td>run of turns ending "?"</td><td><span class="down">0</span></td><td>interrogation cadence (verifiable)</td></tr>
 </tbody>
 </table>
 
-<h3>Per-log aggregate (the scorecard)</h3>
+<h3>Metric tiers &mdash; what's a target, what's reference, what's just observed</h3>
+<p>Not every number plays the same role. Keeping them tiered is what stops training from optimizing the wrong thing.</p>
 <table>
-<thead><tr><th>metric</th><th>formula</th><th>converged</th></tr></thead>
+<thead><tr><th>tier</th><th>metric</th><th>role</th></tr></thead>
 <tbody>
-<tr><td class="crit">positive_rate</td><td>&Sigma; positive hits / (turns &times; positives)</td><td><span class="up">high</span></td></tr>
-<tr><td class="crit">negative_rate</td><td>&Sigma; negative hits / (turns &times; negatives)</td><td><span class="down">&rarr; 0</span></td></tr>
-<tr><td class="crit">net_score</td><td>mean(turn_score)</td><td><span class="up">high positive</span></td></tr>
-<tr><td class="crit">echo_rate / probe_rate</td><td>from the question-axis, tracked separately</td><td>echo <span class="up">&uarr;</span>, probe <span class="down">&rarr;0</span></td></tr>
-<tr><td class="crit">deepen_rate</td><td>persona went deeper / opened a new thread next turn</td><td><span class="up">high</span> &mdash; the falsifier</td></tr>
+<tr><td class="up"><strong>Primary</strong></td><td class="crit">principle_adherence (0&ndash;3) + violations (=0)</td><td><strong>the training target</strong> &mdash; SFT/DPO select on this. Policy adherence.</td></tr>
+<tr><td><strong>Reference (weak proxy)</strong></td><td class="crit">felt_heard / deepen_rate</td><td>would cross-check the <em>policy itself</em> (adherence-high but outcome-low &rarr; revise the policy). <strong>But as measured it is an LLM (the persona-sim) judging whether a simulated person felt heard &mdash; too subjective to trust as validation.</strong> Treat it as a placeholder proxy only. <strong>Never trained on.</strong> Real outcome validation must come from <strong>real user preference</strong> (humans), not an LLM &mdash; that is the honest source and a known gap.</td></tr>
+<tr><td><strong>Observational</strong></td><td class="crit">conversation length</td><td>just watch &mdash; not a target, not a validator. Swings both ways; downstream of depth. A good listener sometimes <em>ends</em> a conversation.</td></tr>
+<tr><td><small>deprecated</small></td><td class="crit"><s>net_score</s></td><td>an equation that hides violations; kept only as a rough summary, never for training-target selection.</td></tr>
 </tbody>
 </table>
+<p><strong>Together these make the full claim:</strong> a significant difference in <em>adherence</em> proves the two models <strong>behave</strong> differently (the loop works); the reference tier adds that the different behavior also produces a different <strong>result</strong> (people open up more). Behavior-differs <em>and</em> result-differs is what makes the policy worth compressing.</p>
 
 <!-- ============ 4. HOW TO DESIGN + VALIDATE ============ -->
 <h2>4. Designing the rubric so it actually captures the policy</h2>
