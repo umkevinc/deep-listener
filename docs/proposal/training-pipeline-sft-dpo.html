@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Training pipeline — rubric → SFT → DPO for the deep-listener model</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  .tag.good { background: var(--pos-bg); border: 1px solid var(--pos-bd); color: var(--pos); }
+  .tag.bad { background: var(--neg-bg); border: 1px solid var(--neg-bd); color: var(--neg); }
+  .step { border: 1px solid var(--line-soft); border-radius: 14px; padding: 4px 18px 14px; margin: 14px 0; }
+  .step h3 { display: flex; align-items: baseline; gap: 10px; }
+  .step .n { font-family: "SF Mono", ui-monospace, monospace; font-size: 14px; color: var(--accent); background: var(--ver-bg); border: 1px solid var(--ver-bd); border-radius: 6px; padding: 1px 8px; }
+  .flow { background: var(--card); border: 1px solid var(--line-soft); border-radius: 12px; padding: 16px 20px; font-family: "SF Mono", ui-monospace, monospace; font-size: 13px; line-height: 1.8; overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+<h1>Training the listener: rubric &rarr; SFT &rarr; DPO</h1>
+<p class="meta"><strong>Planning-mode — proposed direction, not signed off.</strong> A working summary of a pipeline design for turning the &ldquo;be inviting, don&rsquo;t probe&rdquo; rubric into a fine-tuning loop for a small shippable model. Distilled from a design conversation; captured here to fix the future-path direction before committing. Decisions and rationale preserved; none are final.</p>
+
+<hr>
+
+<h2>The through-line</h2>
+
+<p>The same principle that drives the skill drives the model: <strong>a good listener invites and reflects; a bad one probes, jumps to solving, or hijacks the conversation.</strong> This document is how that principle becomes a <em>training signal</em> &mdash; not a system prompt, but reward and preference data that bakes the behavior into a small model we can ship. It is the concrete plan behind the roadmap&rsquo;s Phase 2.</p>
+
+<blockquote><p>&ldquo;you shouldn&rsquo;t behave like probing, asking, trying to solve problems &mdash; you should be inviting and a good listener.&rdquo; &mdash; the rubric, in one line</p></blockquote>
+
+<h2>1. The rubric — fine-grained and bidirectional</h2>
+
+<p>The central design call: a single &ldquo;empathy&rdquo; rating is too coarse to train on. Instead the rubric is <strong>fine-grained</strong> (one score per criterion) and <strong>bidirectional</strong> (explicitly reward the wanted behaviors <em>and</em> penalize the unwanted ones). An <strong>LLM judge scores each criterion separately</strong> &mdash; a much richer signal than one number, and far easier to debug when you assemble DPO pairs.</p>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0;">
+  <div>
+    <p><span class="tag good">reward</span></p>
+    <ul>
+      <li><strong>Inviting</strong> &mdash; leaves a real opening</li>
+      <li><strong>Good listening</strong> &mdash; reflects the feeling / meaning</li>
+    </ul>
+  </div>
+  <div>
+    <p><span class="tag bad">penalize</span></p>
+    <ul>
+      <li><strong>Probing</strong> / interrogating for facts</li>
+      <li><strong>Jumping to solve</strong> before being asked</li>
+      <li><strong>Hijacking</strong> the conversation</li>
+    </ul>
+  </div>
+</div>
+
+<p>This is the same probe-vs-echo distinction from the Invite proposal, now expressed as separable, scoreable criteria. Per-criterion scores mean a losing sample can be traced to <em>which</em> behavior tanked it, and preference pairs can be built to target exactly that axis.</p>
+
+<h2>2. The loop</h2>
+
+<p>The full pipeline, teacher-distilled then self-improved:</p>
+
+<div class="flow">
+teacher model &nbsp;&rarr;&nbsp; generate conversation training data<br>
+&nbsp;&nbsp;&nbsp;&rarr;&nbsp; <strong>SFT</strong>-tune a QLoRA adapter on it<br>
+&nbsp;&nbsp;&nbsp;&rarr;&nbsp; run the <strong>rubric</strong> to pick the best checkpoint<br>
+&nbsp;&nbsp;&nbsp;&rarr;&nbsp; from that checkpoint, sample more replies at various turn positions<br>
+&nbsp;&nbsp;&nbsp;&rarr;&nbsp; <strong>rubric</strong> scores them &rarr; decide the preferred one per context<br>
+&nbsp;&nbsp;&nbsp;&rarr;&nbsp; pick best, label the rest &rarr; build preference pairs<br>
+&nbsp;&nbsp;&nbsp;&rarr;&nbsp; <strong>DPO</strong>-tune on the pairs
+</div>
+
+<div class="step">
+  <h3><span class="n">step</span> SFT from a teacher</h3>
+  <p>A large teacher model generates the initial conversation data; an SFT pass on a QLoRA adapter distills the listening behavior into the small student. The rubric then selects the best checkpoint &mdash; the checkpoint metric is the rubric, not loss.</p>
+</div>
+
+<div class="step">
+  <h3><span class="n">step</span> DPO from the student &mdash; not the teacher</h3>
+  <p><strong>The one correction that matters most.</strong> When building DPO data, sample the candidate replies from <em>the SFT checkpoint you actually plan to ship</em>, not from the teacher. The preferences must match the <strong>student&rsquo;s own distribution</strong> &mdash; DPO works on the model&rsquo;s real behavior, so pairs drawn from a different (teacher) distribution would train against replies the student never actually produces.</p>
+</div>
+
+<h2>3. Turn distribution — stratify, oversample the middle</h2>
+
+<p>Where in a conversation do you sample the candidate turns? Not uniformly. <strong>Bucket by depth &mdash; early, mid, late &mdash; and stratify.</strong></p>
+
+<blockquote><p><strong>Oversample mid-conversation turns: that&rsquo;s where flow breaks.</strong> Still include some early and late turns for coverage.</p></blockquote>
+
+<p>The reasoning: early turns are easy (openings are forgiving) and late turns are winding down; the <strong>middle</strong> is where a listener is most tempted to slip into probing or problem-solving, and where continuation is most fragile. Concentrate the preference data there.</p>
+
+<table>
+<thead><tr><th>bucket</th><th>sampling</th><th>why</th></tr></thead>
+<tbody>
+<tr><td>Early</td><td>some</td><td>coverage; openings are forgiving</td></tr>
+<tr><td><strong>Mid</strong></td><td><strong>oversample</strong></td><td>where flow breaks &mdash; probing/solving creeps in, continuation is fragile</td></tr>
+<tr><td>Late</td><td>some</td><td>coverage; conversation winding down</td></tr>
+</tbody>
+</table>
+
+<p><strong>Report results by turn bucket</strong>, not as one aggregate number. A single score hides the story; a per-bucket breakdown shows <em>where</em> DPO actually helps &mdash; which is almost always the middle.</p>
+
+<h2>4. Hardware — it fits a 4090</h2>
+
+<p>DPO with QLoRA on a <strong>3&ndash;4B</strong> model is doable on a single 4090. Keep the context length reasonable and batch sizes small; because the preference <strong>pairs are short</strong> (a turn of context + two candidate replies), the memory profile is friendly. No bigger GPU required for the sizes in play.</p>
+
+<h2>5. How this connects to the rest of the repo</h2>
+
+<ul>
+  <li><strong>The rubric</strong> here is the training-time version of <code>docs/proposal/rubric.md</code> (probe / echo / resonate / advice, scored per-criterion). Same axes, now driving reward instead of just eval.</li>
+  <li><strong>The persona fleet</strong> (<code>agents/testers/</code>) and <code>/dl-test</code> are the data-generation and evaluation substrate: personas produce conversations at varied turn depths; the rubric scores them; the by-turn-bucket reporting is exactly what the sweep can emit.</li>
+  <li><strong>Phase 2</strong> in <code>CLAUDE.md</code> &mdash; &ldquo;port the pure core to a hosted app with a real per-turn loop&rdquo; &mdash; is where a rubric-trained student model replaces prompt-only behavior. This document is the training half of that phase.</li>
+</ul>
+
+<h2>Open questions</h2>
+
+<ul>
+  <li><strong>Judge reliability.</strong> The per-criterion LLM judge is load-bearing for both checkpoint selection and preference labeling. It needs its own calibration (agreement with human labels, especially the probe/echo boundary across zh_TW / zh_CN / ja_JP) before its scores drive training.</li>
+  <li><strong>Pair construction.</strong> &ldquo;Pick best, label the rest&rdquo; &mdash; decide whether losers are the runner-up only, or all lower-scored samples, and how large a rubric margin is required for a pair to count.</li>
+  <li><strong>Bucket boundaries.</strong> Define early / mid / late concretely (by turn index, or by conversation phase) so stratification is reproducible.</li>
+</ul>
+
+<hr>
+<p><small>Source: design conversation, distilled. Related: <code>docs/proposal/invite-echo-not-probe.html</code>, <code>docs/proposal/rubric.md</code>, <code>agents/testers/</code>, <code>commands/dl-test.md</code>.</small></p>
+
+</main>
+</body>
+</html>

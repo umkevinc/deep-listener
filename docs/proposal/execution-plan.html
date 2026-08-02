@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Execution plan — deep-listener policy distillation</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  /* Doc-specific classes — base rules come from apple-ml.css.
+     O1 (Phase 1) accent = Apple blue; O2 (Phase 2) accent = Apple indigo. */
+  :root { --o2: #5e5ce6; --o2-bg: #f1f0fd; --o2-bd: #d7d5f7; }
+
+  .okr { border: 1px solid var(--line-soft); border-radius: 14px; padding: 4px 24px 20px; margin: 24px 0; }
+  .okr.o1 { border-color: var(--ver-bd); background: #fbfdff; }
+  .okr.o2 { border-color: var(--o2-bd); background: #fcfcff; }
+  .olabel { display: inline-block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; padding: 4px 12px; border-radius: 6px; margin-top: 16px; }
+  .olabel.o1 { background: var(--ver-bg); color: var(--accent); border: 1px solid var(--ver-bd); }
+  .olabel.o2 { background: var(--o2-bg); color: var(--o2); border: 1px solid var(--o2-bd); }
+  .krbox { background: var(--bg); border: 1px solid var(--line-soft); border-radius: 12px; padding: 12px 18px; margin: 14px 0; }
+  .krbox .krh { font-weight: 700; font-size: 15px; }
+  .krbox .krh .tag { font-family: "SF Mono", ui-monospace, monospace; font-size: 11px; color: var(--muted); background: var(--card); border-radius: 5px; padding: 2px 8px; margin-right: 8px; }
+
+  table.task { width: 100%; border-collapse: collapse; margin: 14px 0 6px; font-size: 15px; display: block; overflow-x: auto; }
+  table.task th, table.task td { text-align: left; vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line-soft); }
+  table.task th { width: 150px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); white-space: nowrap; }
+  .tasktitle { font-weight: 700; font-size: 15.5px; margin: 22px 0 2px; }
+  .tasktitle .id { font-family: "SF Mono", ui-monospace, monospace; font-size: 12px; color: var(--accent); background: var(--ver-bg); border: 1px solid var(--ver-bd); border-radius: 6px; padding: 2px 8px; margin-right: 8px; }
+  .o2 .tasktitle .id { color: var(--o2); background: var(--o2-bg); border-color: var(--o2-bd); }
+  .st { font-family: "SF Mono", ui-monospace, monospace; font-size: 11px; padding: 2px 8px; border-radius: 6px; margin-left: 6px; }
+  .st-wip { background: var(--warn-bg); color: var(--warn); }
+  .st-todo { background: var(--o2-bg); color: var(--o2); }
+  .st-blocked { background: var(--neg-bg); color: var(--neg); }
+  .gate { background: var(--warn-bg); border: 1px dashed var(--warn-bd); border-radius: 12px; padding: 14px 18px; margin: 22px 0; font-size: 15px; color: var(--warn); }
+  .decision { color: var(--warn); }
+  .toc { background: var(--card); border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px 18px; font-size: 15px; }
+  .toc a { text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>Execution plan — deep-listener policy distillation</h1>
+<p class="meta">The executable companion to <a href="roadmap-milestones.html">roadmap-milestones.html</a> (strategy). Tasks with requirements, acceptance criteria, expected results, validation, dependencies, and open decisions &mdash; framed as OKRs.</p>
+
+<div class="banner"><strong>Reading this doc.</strong> Two Objectives (O1 = Phase 1, O2 = Phase 2). Each has measurable Key Results; tasks sit under the KR they serve. Every task carries a status, dependencies, and any decision to make before it can start. Phase 2 (O2) is <strong>gated</strong>: it begins only if GATE 1 passes. <code>X</code>/<code>Y</code>-style thresholds are placeholders <span class="decision">[DECIDE]</span> &mdash; set them before starting the task.</div>
+
+<h2>How targets are measured</h2>
+<p>One instrument throughout: <strong>Claude-as-judge</strong> applies the two-tier rubric (<a href="rubric.html">rubric.html</a>) to each agent turn &mdash; Tier 1 Core (<code>felt_heard</code>, <code>resonate_confirm</code>, <code>question_stance</code>) and the Tier 2 defensive floors. <code>turn_score = &Sigma;</code>(signed criteria); a run aggregates to <code>net_score</code>, <code>positive_rate</code>, <code>negative_rate</code>, <code>probe_rate</code>, <code>deepen_rate</code>, reported by model &times; language &times; turn-bucket. All KR numbers below are on these metrics.</p>
+
+<div class="toc">
+<strong>Contents</strong> &mdash;
+O1: <a href="#t0">T0</a> · <a href="#t1">T1</a> · <a href="#t2">T2</a> · <a href="#t3">T3</a> · <a href="#gate1">GATE 1</a> &nbsp;|&nbsp;
+O2: <a href="#t4">T4</a> · <a href="#t5">T5</a> · <a href="#t6">T6</a> · <a href="#t7">T7</a> · <a href="#t8">T8</a> · <a href="#gate2">GATE 2</a> · <a href="#t9">T9</a>
+</div>
+
+<!-- ================= O1 ================= -->
+<div class="okr o1">
+<span class="olabel o1">Objective 1 — Prove the paradigm discriminates (Phase 1, no GPU)</span>
+<p><strong>Objective:</strong> Show that the agent-loop policy can be quantified by a rubric, and that the rubric measurably separates the skill from default Claude and from a base Qwen3-4B. Outcome gates whether Phase 2 runs.</p>
+
+<div class="krbox"><div class="krh"><span class="tag">KR1</span>Rubric is trustworthy</div>
+  Claude-as-judge agrees with a human spot-check on &ge; <strong>X%</strong> <span class="decision">[DECIDE X, e.g. 85%]</span> of a labeled sample, across all 4 languages.</div>
+<div class="krbox"><div class="krh"><span class="tag">KR2</span>The loop beats default</div>
+  <code>/deep-listener</code> net_score exceeds default-Claude net_score by &ge; <strong>X</strong> <span class="decision">[DECIDE margin]</span>, with lower probe_rate, across the persona fleet.</div>
+<div class="krbox"><div class="krh"><span class="tag">KR3</span>Qwen baseline established</div>
+  Base Qwen3-4B scored on the same fleet; net_score recorded by language &amp; turn-bucket &mdash; the starting line for Phase 2.</div>
+
+<h3 id="t0">T0 &mdash; <code>/dl-test</code> works end-to-end <span class="st st-wip">in progress</span></h3>
+<div class="tasktitle"><span class="id">T0</span>Conversation-log generator with signed rubric scores</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>Build the harness per <a href="dl-test-design.html">dl-test-design.html</a>: tester subagents (22 personas &times; 4 langs) generate a multi-turn conversation against a model under test, producing the conversation log; a separate Claude-as-judge pass scores each agent turn on the rubric, producing the rubric result. Log written to <code>logs/&lt;persona&gt;.&lt;model&gt;.json</code>. Runs the matrix <strong>N personas &times; M conversations &times; 3 models</strong>. Add <code>--model {deep-listener|qwen3-4b|default-claude}</code> selector and the signed score shape (<code>tier1[] / tier2[] / turn_score</code>) + summary.</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) <code>/dl-test &lt;persona&gt; --model X [turns]</code> runs for any of the 3 models; (2) log contains per-turn signed scores + summary (net_score, probe_rate, deepen_rate, question_run, lang_native); (3) a fleet sweep produces one log per persona per model over N &times; M &times; 3 cells; (4) sampling per dl-test-design: <strong>all turns for the Phase-1 scorecard</strong> (stratified K-per-bucket reserved for repeat runs); (5) persona never sees rubric or mechanics.</td></tr>
+<tr><th>Expected result</th><td>A reproducible command that turns "a model + a persona" into a log + Claude-as-judge rubric result, and a sweep that turns "a model" into a fleet scorecard.</td></tr>
+<tr><th>Validation</th><td>Run on 1 persona &times; 3 models; inspect logs for valid JSON, sane scores, correct model wiring. Confirm sweep writes N&times;3 files.</td></tr>
+<tr><th>Dependencies</th><td>Personas exist (done); rubric drafted (done, T1 finalizes); Ollama for the <code>qwen3-4b</code> model (see T3).</td></tr>
+<tr><th>Decisions</th><td class="decision">Turns per conversation (default 6?). Judge = a single Claude call per turn, or batched per conversation? Log dir committed-ignored (yes, like <code>memory/</code>).</td></tr>
+<tr><th>Status</th><td>Proven on 1 persona (<code>undervalued-at-work</code>, deep-listener model). Remaining: signed scores + <code>--model</code> selector + sweep.</td></tr>
+</tbody></table>
+
+<h3 id="t1">T1 &mdash; Finalize the agent loop <span class="st st-wip">to sign off</span></h3>
+<div class="tasktitle"><span class="id">T1</span>Apply echo-not-probe to <code>SKILL.md</code> &sect;1.3</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>Apply the §1.3 rewrite (prefer reflection/space; if asking, echo not probe) from <a href="invite-echo-not-probe.html">invite-echo-not-probe.html</a>. Loop reads clean end-to-end; no narrator leaks.</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) §1.3 updated; (2) a hand-run of the stock-broker-style transcript no longer produces a run of probing questions; (3) no regression in the other rules (one thread, gated advice).</td></tr>
+<tr><th>Expected result</th><td>The frozen policy spec that the rubric encodes and the pipeline distills.</td></tr>
+<tr><th>Validation</th><td><code>/dl-test</code> on 2&ndash;3 personas under the new §1.3: probe_rate down vs. the old wording, deepen_rate held. (Contributes to KR2.)</td></tr>
+<tr><th>Dependencies</th><td>None to start; validation needs T0.</td></tr>
+<tr><th>Decisions</th><td class="decision">Sign off the exact §1.3 wording. Any other loop rule to change while it's open?</td></tr>
+<tr><th>Status</th><td>Proposed diff ready; not applied.</td></tr>
+</tbody></table>
+
+<h3 id="t2">T2 &mdash; Freeze rubric + prove diff vs. default Claude <span class="st st-todo">to do</span></h3>
+<div class="tasktitle"><span class="id">T2</span>Rubric sign-off &amp; the skill-vs-default comparison (KR1, KR2)</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>Freeze the positive/negative criteria &amp; scoring in <a href="rubric.html">rubric.html</a>. Run <strong>default Claude</strong> and <strong>/deep-listener</strong> through the <code>/dl-test</code> fleet; Claude-as-judge scores; produce a comparison scorecard. Do a human spot-check of the judge on a labeled sample (KR1).</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) rubric criteria frozen &amp; versioned; (2) judge&ndash;human agreement &ge; X% (KR1) <span class="decision">[DECIDE X]</span>; (3) scorecard shows skill net_score &gt; default by &ge; margin with lower probe_rate (KR2) <span class="decision">[DECIDE margin]</span>, holding across languages.</td></tr>
+<tr><th>Expected result</th><td>A number that answers "is the loop measurably better than a plain agent?" &mdash; and a judge we trust enough to keep using.</td></tr>
+<tr><th>Validation</th><td>Inspect per-language breakdown (no language where skill &lt; default). Spot-check a sample of judge verdicts by hand; record disagreement cases. <strong>Length-bias check (panel: Rafailov/Bai):</strong> regress net_score on reply length &mdash; since T2 <em>is</em> the GATE 1 decision, a verbosity-biased judge would make "skill &gt; default" a length artifact; if length explains materially more variance than the criteria, the judge is compromised before any training.</td></tr>
+<tr><th>Dependencies</th><td>T0 (sweep), T1 (finalized loop).</td></tr>
+<tr><th>Decisions</th><td class="decision">The KR1 agreement bar and KR2 margin. Size of the human-labeled spot-check set. What counts as "default Claude" (plain system prompt wording). <strong>Verifiable-vs-judged split (panel: Lambert):</strong> route <code>lang_native</code>/<code>narrator_leak</code>/<code>question_run</code> to a programmatic checker, only felt-meaning to the judge.</td></tr>
+<tr><th>Status</th><td>Rubric drafted &amp; revised after panel review (orthogonal criteria, verifiable/judged split, signed question-axis); comparison not yet run. See <a href="rubric.html">rubric.html</a> &sect;4.</td></tr>
+</tbody></table>
+
+<h3 id="t3">T3 &mdash; Baseline base Qwen3-4B <span class="st st-todo">to do</span></h3>
+<div class="tasktitle"><span class="id">T3</span>Stand up Ollama + score untrained Qwen3-4B (KR3)</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>Install Ollama (not yet installed); pull Qwen3-4B; wire it as the <code>qwen3-4b</code> model in <code>/dl-test</code>. Run the full fleet; score with the rubric.</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) Qwen3-4B reachable at <code>localhost:11434</code>; (2) full fleet sweep completes; (3) baseline net_score / probe_rate / deepen_rate recorded by language &amp; turn-bucket (KR3).</td></tr>
+<tr><th>Expected result</th><td>The base-model starting line: how far untrained Qwen3-4B sits below the /deep-listener ceiling. This is the gap Phase 2 must close.</td></tr>
+<tr><th>Validation</th><td>Sanity-check Qwen replies are on-language (esp. zh_TW Traditional vs. Simplified) and coherent; confirm scores aren't judge/formatting artifacts.</td></tr>
+<tr><th>Dependencies</th><td>T0 (model wiring), T2 (frozen rubric).</td></tr>
+<tr><th>Decisions</th><td class="decision">Exact Qwen3-4B variant/quant to baseline (base vs. instruct; fp16 vs. 4-bit). Same prompt as skill, or Qwen with no loop spec? (Recommend: score both &mdash; Qwen-plain and Qwen+skill-prompt.)</td></tr>
+<tr><th>Status</th><td>Ollama not installed; Qwen3-4B confirmed available (Apache 2.0).</td></tr>
+</tbody></table>
+
+<div class="gate" id="gate1"><strong>&#9670; GATE 1 &mdash; is the loop measurably better?</strong> Proceed to O2 only if: KR1 (judge trustworthy) <em>and</em> KR2 (skill &gt; default by the set margin) <em>and</em> KR3 (Qwen baseline recorded with a visible gap to the skill). <span class="decision">A "no" on KR2 means fix the loop/rubric before any training; a "no" on KR1 means fix the judge first.</span></div>
+</div>
+
+<!-- ================= O2 ================= -->
+<div class="okr o2">
+<span class="olabel o2">Objective 2 — Distill the policy &amp; ship on device (Phase 2, GATED)</span>
+<p><strong>Objective:</strong> Distill the /deep-listener policy into Qwen3-4B via rubric-driven SFT + DPO, and deploy it on-device. <strong>Starts only after GATE 1.</strong></p>
+
+<div class="krbox"><div class="krh"><span class="tag">KR1</span>SFT closes the gap</div>
+  Best SFT checkpoint recovers &ge; <strong>Y%</strong> <span class="decision">[DECIDE Y]</span> of the base-Qwen &rarr; /deep-listener net_score gap.</div>
+<div class="krbox"><div class="krh"><span class="tag">KR2</span>DPO adds lift</div>
+  DPO model net_score exceeds the SFT checkpoint by &ge; <strong>Z</strong> <span class="decision">[DECIDE Z]</span>, with the lift concentrated in mid-conversation turns.</div>
+<div class="krbox"><div class="krh"><span class="tag">KR3</span>Ships on device</div>
+  Quantized model runs in an iOS app at &ge; <strong>T tok/s</strong> <span class="decision">[DECIDE T]</span> within memory budget, with ASR+TTS, holding live rubric net_score &ge; the SFT/DPO eval.</div>
+
+<h3 id="t4">T4 &mdash; Calibrate the judge for training <span class="st st-todo">gated</span></h3>
+<div class="tasktitle"><span class="id">T4</span>Judge calibration before it labels data or grades checkpoints</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>Beyond the KR1 spot-check: (a) a labeled <strong>agreement</strong> study of Claude-as-judge on the probe/echo boundary across zh_TW / zh_CN / ja_JP; (b) <strong>self-consistency</strong> (panel: Tunstall) &mdash; score the same turn N times, report per-criterion flip rate; (c) <strong>critique-then-verdict, in the turn's language</strong> (panel: Bai) as the judge protocol.</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) judge&ndash;human agreement measured per language; (2) <strong>agreement-parity</strong>: |agreement<sub>zh_TW</sub> &minus; agreement<sub>en</sub>| &lt; &epsilon; (a judge sharp in English but lenient in zh_TW <em>fails</em>, doesn't average to a pass); (3) per-criterion self-noise measured &mdash; <strong>this sets the DPO margin gate in T7 (≥ 2&times; self-noise)</strong>; (4) biases characterized &amp; mitigated in the judge prompt.</td></tr>
+<tr><th>Expected result</th><td>A judge reliable enough that its labels can drive SFT selection (T6) and DPO pairs (T7) without poisoning them &mdash; and a measured noise floor that sizes the pairing margin.</td></tr>
+<tr><th>Validation</th><td>Blind re-label a held-out set; check stability across judge prompt paraphrases; confirm zh_TW isn't systematically mis-scored; confirm probe/echo flip rate is low enough that a ≥2&times; margin still yields usable pair volume.</td></tr>
+<tr><th>Dependencies</th><td>GATE 1. Reuses T2's spot-check harness.</td></tr>
+<tr><th>Decisions</th><td class="decision">Agreement threshold &amp; parity &epsilon;. N for self-consistency. Human labeling budget. Whether any turns need human-in-the-loop. Judge-call budget (panel: Tunstall &mdash; batch per-conversation, cache).</td></tr>
+<tr><th>Status</th><td>Not started (gated). <em>Ordering note: numbered T4 but gates T5&ndash;T8.</em></td></tr>
+</tbody></table>
+
+<h3 id="t5">T5 &mdash; Generate ~10k SFT conversations <span class="st st-todo">gated</span></h3>
+<div class="tasktitle"><span class="id">T5</span><code>/dl-test</code> as data generator (teacher = /deep-listener)</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>Expand personas to <strong>~100</strong> combinatorially (trait &times; topic &times; emotion &times; language). Run /deep-listener (Claude + skill) as teacher through <code>/dl-test</code> to produce <strong>~10k rubric-scored conversations</strong> (~100 personas &times; ~100). High-net_score turns become supervised targets.</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) ~100 personas generated, balanced across emotion &amp; the 4 languages; (2) <strong>diversity gate (panel: Lambert &mdash; his #1)</strong>: embed personas &amp; convos, report <em>effective distinct-story count</em> and intra-cluster similarity per language <em>before</em> generating 10k &mdash; ~100 combinatorial off 22 seeds may be correlated, not diverse; "~100 locked" is NOT locked until this clears a set bar; (3) ~10k conversations produced &amp; scored; (4) <strong>whole personas (and trait/topic combinations) held out</strong> of training so the headline lift measures generalization, not memorization; (5) SFT set filtered to high-quality turns (specificity-guarded, not raw net_score).</td></tr>
+<tr><th>Expected result</th><td>A <em>verified-diverse</em>, policy-faithful SFT corpus &mdash; the teacher's behavior captured without re-skinning 22 stories four ways.</td></tr>
+<tr><th>Validation</th><td>Diversity number vs. bar (gate); <strong>semantic dedup with a stated threshold, report the collapse (10k &rarr; N unique)</strong>; teacher-signature-leakage check (Claude phrasings the Claude-judge then rewards &mdash; a self-enhancement loop); sample-read.</td></tr>
+<tr><th>Dependencies</th><td>T4 (trusted judge), T0 (generator). <strong>Diversity gate precedes generation.</strong></td></tr>
+<tr><th>Decisions</th><td class="decision">Diversity bar (distinct-story count / similarity threshold). Dedup threshold. Net_score/specificity threshold for inclusion. Teacher temperature. Turns-per-conversation distribution. <strong>iterative rejection-sampling SFT (best-of-k&rarr;SFT) as the baseline DPO must beat (panel: Lambert)?</strong></td></tr>
+<tr><th>Status</th><td>Not started (gated). 22 personas exist; generator T0 pending. <strong>Diversity is the weakest load-bearing assumption &mdash; gate it first.</strong></td></tr>
+</tbody></table>
+
+<h3 id="t6">T6 &mdash; SFT Qwen3-4B on the 4090 <span class="st st-todo">gated</span></h3>
+<div class="tasktitle"><span class="id">T6</span>QLoRA SFT; checkpoint chosen by rubric (KR1)</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>QLoRA SFT of Qwen3-4B on the T5 corpus, single 4090. Evaluate each checkpoint with <code>/dl-test</code>; select on <strong>held-out <code>deepen_rate</code>, not net_score</strong> (panel: Rafailov &mdash; net_score is the proxy the checkpoint would overoptimize; deepen_rate is closer to the true objective and on held-out personas the training never saw). The frozen SFT checkpoint is the <strong>DPO reference model</strong>.</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) training runs within 4090 memory (QLoRA/NF4, short context, small batch); (2) each checkpoint scored on the held-out fleet; (3) best checkpoint recovers &ge; Y% of the gap (KR1) <span class="decision">[DECIDE Y]</span>; (4) <strong>SFT floor before T7 (panel: Tunstall)</strong>: <code>negative_rate</code> already low (probing mostly gone) &mdash; DPO must <em>refine</em>, not <em>rescue</em>.</td></tr>
+<tr><th>Expected result</th><td>An SFT student measurably closer to the /deep-listener ceiling than base Qwen3-4B &mdash; answers "can SFT close the gap?"</td></tr>
+<tr><th>Validation</th><td>Compare checkpoint scores vs. T3 baseline &amp; skill ceiling, by language/turn-bucket; watch for reward-hacking (high score, degenerate/boilerplate replies); run the <strong>swap test</strong> (panel: Steinhardt &mdash; does a high-scoring reply survive being moved to a different persona's turn?).</td></tr>
+<tr><th>Dependencies</th><td>T5 (data), T4 (judge), T3 (baseline to beat).</td></tr>
+<tr><th>Decisions</th><td class="decision">Gap-closure target Y. SFT floor (negative_rate ceiling to permit T7). LoRA rank/alpha, LR, epochs. Context length. Base vs. instruct Qwen3-4B as starting weights.</td></tr>
+<tr><th>Status</th><td>Not started (gated).</td></tr>
+</tbody></table>
+
+<h3 id="t7">T7 &mdash; DPO on rubric-built pairs <span class="st st-todo">gated</span></h3>
+<div class="tasktitle"><span class="id">T7</span>Same-turn multi-sample &rarr; judge &rarr; chosen/rejected &rarr; DPO (KR2)</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>From the best SFT checkpoint: at the <strong>same turn/context</strong>, sample multiple outputs; Claude-as-judge scores. Build pairs from the <strong>criterion vector, not the collapsed net_score</strong> (panel: Rafailov/Tunstall &mdash; the integer scalar ties most same-turn samples; DPO consumes the <em>ordering</em>, so scalar pairs are coin-flips). <strong>Chosen dominates rejected on the signed vector with margin &ge; 2&times; measured judge self-noise (T4); discard ties.</strong> Deliberately mine <strong>echo-vs-probe contrastive pairs</strong> (chosen=echo, rejected=probe, same context &mdash; highest-signal, panel: Tunstall). Stratify by turn-bucket, oversample mid. DPO-tune (β held for KL budget, not swept for max score).</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) pairs built on-policy from the ship checkpoint (not teacher); (2) margin gate applied, <strong>valid-pair yield reported as a health metric</strong> (low yield &rarr; raise k/temp, don't relax the margin); (3) turn-bucket stratification, mid oversampled; (4) DPO model beats SFT by &ge; Z on the <strong>independent held-out axis (T8)</strong>, not just net_score (KR2) <span class="decision">[DECIDE Z]</span>.</td></tr>
+<tr><th>Expected result</th><td>A sharper student &mdash; answers "does DPO help, and how much?" &mdash; on a signal that isn't the training rubric.</td></tr>
+<tr><th>Validation</th><td>Log KL(policy&#8214;SFT-reference) per turn-bucket; early-stop on held-out <code>deepen_rate</code> (net_score keeps rising past where replies get worse); confirm the lift survives the independent eval.</td></tr>
+<tr><th>Dependencies</th><td>T6 (SFT checkpoint + floor), T4 (judge + self-noise for the margin).</td></tr>
+<tr><th>Decisions</th><td class="decision">Samples per turn (k, sized to margin-gate yield). DPO &beta; (start ~0.1, raise if over-optimizing). Vector dominance rule (Pareto vs. Δ&ge;2 + named criterion reason). Turn-bucket boundaries.</td></tr>
+<tr><th>Status</th><td>Not started (gated).</td></tr>
+</tbody></table>
+
+<h3 id="t8">T8 &mdash; Re-evaluate the DPO model <span class="st st-todo">gated</span></h3>
+<div class="tasktitle"><span class="id">T8</span>Quantify the full lift, by language &amp; turn-bucket</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>Run the DPO model through the eval. Report net_score lift (SFT vs. base Qwen = KR1; DPO vs. SFT = KR2), by language &amp; turn-bucket. <strong>But the verdict rests on an eval independent of the training rubric (panel: Steinhardt &mdash; his #1): selector = labeler = grader makes "gap closed" unfalsifiable by construction.</strong> Grade on: (a) a <strong>different-family judge</strong> (e.g. a GPT-class model) or human panel, (b) on <strong>held-out personas</strong> used in neither SFT nor DPO pairs, (c) the <strong>swap test</strong> + <strong>content/specificity</strong> measure. Re-calibrate the judge on <em>student</em> (post-DPO, off-distribution) outputs, not just teacher text.</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) net_score lift reported by language &amp; turn-bucket; (2) <strong>corroborated on the independent axis</strong> &mdash; if net_score rises but the independent axis is flat, that's judge-exploitation, not listening, and it does <em>not</em> pass; (3) clear verdict vs. the /deep-listener ceiling.</td></tr>
+<tr><th>Expected result</th><td>The headline numbers that settle Q3 &amp; Q4 &mdash; how much of the gap SFT+DPO closed &mdash; that a second, non-training instrument agrees with.</td></tr>
+<tr><th>Validation</th><td>Independent-judge / human agreement on the held-out slice; swap test &amp; content-specificity pass; spot-check top &amp; bottom conversations by hand.</td></tr>
+<tr><th>Dependencies</th><td>T7 (DPO model), T3/T2 (baselines), held-out persona slice reserved in T5.</td></tr>
+<tr><th>Decisions</th><td class="decision">Independent judge family (GPT-class vs. human panel). Held-out slice size (~10&ndash;15%). What lift &mdash; corroborated &mdash; counts as "good enough to ship" (feeds GATE 2).</td></tr>
+<tr><th>Status</th><td>Not started (gated).</td></tr>
+</tbody></table>
+
+<div class="gate" id="gate2"><strong>&#9670; GATE 2 &mdash; did training close enough of the gap?</strong> Proceed to T9 (ship) only if the DPO model is near the /deep-listener ceiling by the T8 verdict. <span class="decision">If not: iterate data (T5) / DPO (T7), or reconsider model size &mdash; before spending effort on deployment.</span></div>
+
+<h3 id="t9">T9 &mdash; Deploy: iOS app, on-device <span class="st st-todo">gated</span></h3>
+<div class="tasktitle"><span class="id">T9</span>Quantize + ASR + TTS + the loop, on iPhone (KR3)</div>
+<table class="task"><tbody>
+<tr><th>Requirements</th><td>Quantize the DPO Qwen3-4B (~4-bit) for iPhone; integrate on-device inference; add <strong>ASR</strong> (speech in) and <strong>TTS</strong> (voice out); ship <code>SKILL.md</code> as the system prompt; log rubric metrics live.</td></tr>
+<tr><th>Acceptance criteria</th><td>(1) model runs on target iPhone within memory at &ge; T tok/s (KR3) <span class="decision">[DECIDE T]</span>; (2) ASR + TTS wired into a working conversation loop; (3) live rubric net_score holds &ge; the T8 eval; (4) all 4 languages usable on-device.</td></tr>
+<tr><th>Expected result</th><td>The deliverable: a trained, quantized, voice-in/voice-out deep-listener running entirely on device &mdash; the proof instance of the pipeline.</td></tr>
+<tr><th>Validation</th><td>On-device latency/memory profiling; end-to-end voice conversation per language; post-quantization rubric eval (confirm quantization didn't tank net_score).</td></tr>
+<tr><th>Dependencies</th><td>GATE 2, T8 (shippable model).</td></tr>
+<tr><th>Decisions</th><td class="decision"><strong>Inference runtime:</strong> llama.cpp/GGUF (Metal) vs. MLX vs. Core ML/ANE. <strong>Quantizer:</strong> AWQ vs. GPTQ vs. GGUF Q4. <strong>ASR:</strong> on-device Whisper vs. Apple Speech. <strong>TTS:</strong> system AVSpeech vs. a neural voice. <strong>zh_TW check:</strong> Traditional-Chinese quality is reasoned-not-benchmarked &mdash; verify on-device.</td></tr>
+<tr><th>Status</th><td>Not started (gated). Qwen3-4B has GGUF/MLX/Core ML paths available.</td></tr>
+</tbody></table>
+</div>
+
+<h2>Open decisions — collected</h2>
+<p>Pull-list of everything marked <span class="decision">[DECIDE]</span> above, so they can be resolved in one pass:</p>
+<ol>
+  <li><strong>KR thresholds:</strong> KR1 judge-agreement % (X); KR2 skill-vs-default margin; O2 gap-closure Y; DPO lift Z; on-device tok/s T.</li>
+  <li><strong>T0:</strong> turns/conversation; per-turn vs. batched judge.</li>
+  <li><strong>T1:</strong> final §1.3 wording sign-off.</li>
+  <li><strong>T2:</strong> human spot-check set size; "default Claude" prompt; verifiable-vs-judged criteria split.</li>
+  <li><strong>T3:</strong> Qwen variant/quant to baseline; Qwen-plain vs. Qwen+skill-prompt (make Qwen+skill the primary baseline &mdash; panel: Lambert).</li>
+  <li><strong>T4:</strong> agreement bar &amp; parity &epsilon;; self-consistency N; labeling &amp; judge-call budget; human-in-the-loop turns.</li>
+  <li><strong>T5:</strong> <strong>diversity bar</strong> (distinct-story count / similarity); dedup threshold; inclusion threshold; teacher temperature; turn distribution; RS-SFT baseline?</li>
+  <li><strong>T6:</strong> gap-closure Y; SFT floor (negative_rate ceiling); LoRA/LR/epochs/context; base vs. instruct.</li>
+  <li><strong>T7:</strong> samples-per-turn k; DPO &beta;; vector-dominance rule + margin (&ge; 2&times; judge self-noise); bucket boundaries.</li>
+  <li><strong>T8:</strong> independent judge family (GPT-class vs. human); held-out slice size; corroborated-lift ship bar.</li>
+  <li><strong>T9:</strong> inference runtime; quantizer; ASR; TTS; zh_TW on-device check.</li>
+</ol>
+
+<h2>Panel review</h2>
+<p>Tasks T2&ndash;T8 above were hardened after a five-researcher panel reviewed the rubric and plan. The load-bearing additions: <strong>orthogonal criteria + verifiable/judged split</strong> (Bai, Lambert), <strong>margin-gated vector pairing</strong> (Rafailov, Tunstall), <strong>select/early-stop on held-out <code>deepen_rate</code> not net_score</strong> (Rafailov), <strong>an independent held-out eval so "gap closed" is falsifiable</strong> (Steinhardt), and a <strong>persona-diversity gate before generation</strong> (Lambert). Full reviews: <a href="rubric-review.md"><code>rubric-review.md</code></a>.</p>
+
+<hr>
+<p><small>Strategy &amp; rationale: <a href="roadmap-milestones.html">roadmap-milestones.html</a>. Rubric: <a href="rubric.html">rubric.html</a>. Loop fix: <a href="invite-echo-not-probe.html">invite-echo-not-probe.html</a>. Pipeline detail: <a href="training-pipeline-sft-dpo.html">training-pipeline-sft-dpo.html</a>. Panel: <a href="rubric-review.md"><code>rubric-review.md</code></a>. Harness: <code>agents/testers/</code>, <code>commands/dl-test.md</code>. Planning artifact &mdash; thresholds marked [DECIDE] are unset.</small></p>
+
+</main>
+</body>
+</html>

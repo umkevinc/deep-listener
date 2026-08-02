@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The principle of the agent loop</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  /* doc-specific — Apple ML tokens from apple-ml.css */
+  .lead { font-size: 20px; line-height: 1.5; color: var(--text); margin: 18px 0 8px; }
+  .step {
+    border: 1px solid var(--line-soft); border-radius: 16px; padding: 8px 26px 22px;
+    margin: 24px 0; background: var(--bg);
+  }
+  .step .n {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: var(--ver-bg); color: var(--accent); border: 1px solid var(--ver-bd);
+    font-family: "SF Mono", ui-monospace, monospace; font-size: 15px; font-weight: 600;
+    margin-right: 12px; vertical-align: middle;
+  }
+  .step h2 { display: inline; border: none; margin: 0; font-size: 24px; }
+  .step .cn { color: var(--muted); font-weight: 600; font-size: 20px; margin-left: 4px; }
+  .step .body { margin-top: 14px; }
+  .ex {
+    background: var(--card); border-radius: 12px; padding: 14px 18px; margin: 16px 0;
+    font-size: 15.5px; line-height: 1.55;
+  }
+  .ex .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; display: block; margin-bottom: 6px; }
+  .said { color: var(--accent); font-style: italic; }
+  .dead { color: var(--neg); font-weight: 600; }
+  .alive { color: var(--pos); font-weight: 600; }
+  .cnq { color: var(--muted); font-size: 15px; margin: 2px 0 0; }
+  .loopback { text-align: center; color: var(--muted); font-size: 15px; margin: 26px 0; }
+  .loopback strong { color: var(--accent); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin: 14px 0; font-size: 15.5px; }
+  .kv dt { font-weight: 600; color: var(--pos); }
+  .kv dd { margin: 0; }
+  .gb { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0; }
+  @media (max-width: 640px) { .gb { grid-template-columns: 1fr; } }
+  .gb .col { border-radius: 14px; padding: 6px 18px 16px; }
+  .gb .col.bad { background: var(--neg-bg); border: 1px solid var(--neg-bd); }
+  .gb .col.good { background: var(--pos-bg); border: 1px solid var(--pos-bd); }
+  .gb .col h4 { color: inherit; }
+  .gb .col.bad h4 { color: var(--neg); }
+  .gb .col.good h4 { color: var(--pos); }
+  .gb .move { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; margin: 16px 0 2px; }
+  .gb ul { margin: 6px 0; padding-left: 20px; }
+  .gb li { margin: 6px 0; font-size: 14.5px; line-height: 1.5; }
+  .zh { color: var(--text); }
+  /* the three checks */
+  .check { border: 1px solid var(--line-soft); border-radius: 16px; padding: 16px 22px 18px; margin: 18px 0; background: var(--bg); }
+  .check.flag { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ver-bg); }
+  .chead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .cnum { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ver-bg); color: var(--accent); border: 1px solid var(--ver-bd); font-family: "SF Mono", ui-monospace, monospace; font-size: 14px; font-weight: 600; }
+  .ctitle { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .flagtag { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; color: var(--accent); background: var(--ver-bg); border: 1px solid var(--ver-bd); border-radius: 980px; padding: 2px 10px; }
+  .ctest { font-size: 15px; color: var(--muted); margin: 8px 0 12px; }
+  .cpair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .cpair { grid-template-columns: 1fr; } }
+  .cbad, .cgood { border-radius: 12px; padding: 12px 15px; font-size: 14.5px; line-height: 1.5; }
+  .cbad { background: var(--neg-bg); border: 1px solid var(--neg-bd); }
+  .cgood { background: var(--pos-bg); border: 1px solid var(--pos-bd); }
+  .clbl { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; margin-bottom: 5px; }
+  .cbad .clbl { color: var(--neg); }
+  .cgood .clbl { color: var(--pos); }
+  .cwhy { font-size: 14.5px; color: var(--muted); margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+</style>
+</head>
+<body>
+<main>
+<h1>The principle of the agent loop</h1>
+<p class="meta">The deep-listener loop in its original form &mdash; three moves, run on every turn, that turn a dying exchange into a real conversation. Transcribed from the spoken teaching; the worked example (&ldquo;壓力好大&rdquo;) runs through all three.</p>
+
+<hr>
+
+<p class="lead">Most people kill a conversation without knowing how. Someone says <span class="said">&ldquo;我最近壓力好大，老闆天天催項目&rdquo;</span> &mdash; <em>I'm so stressed lately, my boss chases the project every day</em> &mdash; and ninety percent of people answer <span class="dead">&ldquo;那你加油啊&rdquo;</span> (&ldquo;hang in there!&rdquo;). And the topic is <span class="dead">dead</span>.</p>
+
+<p>Why? Because they missed the core word. The whole loop is three moves that keep it alive instead.</p>
+
+<!-- 1 -->
+<div class="step">
+  <p><span class="n">1</span><h2>Capture the core word</h2> <span class="cn">抓核心詞</span></p>
+  <div class="body">
+    <p>The core word is the word in what they said that carries <strong>the most energy</strong> &mdash; the emotional carrier, the reason they opened their mouth at all. It is <strong>not</strong> the topic.</p>
+    <div class="ex">
+      <span class="lbl">the example</span>
+      In <span class="said">&ldquo;我最近壓力好大，老闆天天催項目&rdquo;</span> the core word is <strong>not</strong> 項目 (the project), <strong>not</strong> 老闆 (the boss). It is <span class="alive">壓力大</span> &mdash; <em>stressed</em>. That is the feeling they came to share.
+    </div>
+    <p>Bite down on that word. It is the <strong>starting point of your reply</strong> &mdash; pick the one dominant thread, not every detail.</p>
+  </div>
+</div>
+
+<!-- 2 -->
+<div class="step">
+  <p><span class="n">2</span><h2>Resonate &amp; confirm the feeling</h2> <span class="cn">給情緒共鳴</span></p>
+  <div class="body">
+    <p>Catching the core word isn't enough. You have to make them feel that you understand <em>how they feel right now</em>. Note: <strong>not</strong> a lecture, <strong>not</strong> advice &mdash; you <strong>resonate</strong> with the feeling and <strong>confirm</strong> it. Don't teach them how to de-stress; first let them feel that you get the stress.</p>
+    <div class="ex">
+      <span class="lbl">what you say</span>
+      <span class="alive">&ldquo;壓力大這種感覺真是太難受了 &mdash; 每天睜眼就想到還有多少沒做完，晚上躺床上腦子還在轉，對吧。&rdquo;</span><br>
+      <small><em>Being that stressed is so hard &mdash; you open your eyes and already think of everything still undone; you lie in bed at night and your mind is still spinning, right?</em></small>
+    </div>
+    <p>Notice: <strong>no concrete advice.</strong> You only described the <em>specific feeling</em> of the stress, so they feel that you understand them. Do this right and their guard drops &mdash; they feel you're one of them, and only then will they keep talking.</p>
+  </div>
+</div>
+
+<!-- 3 -->
+<div class="step">
+  <p><span class="n">3</span><h2>Draw out the conversation</h2> <span class="cn">引發話題</span></p>
+  <div class="body">
+    <p><strong>This step is the most important</strong> &mdash; it decides whether the conversation can continue at all. The trick: an <strong>open</strong> question, not a <strong>closed</strong> one.</p>
+    <div class="kv">
+      <dt>Closed &nbsp;<span class="dead">✗</span></dt>
+      <dd>They can only answer yes / no. <span class="cnq">&ldquo;你壓力大是因為工作太多嗎？&rdquo; &rarr; &ldquo;是。&rdquo; &rarr; <span class="dead">…then what? Silence again.</span></span></dd>
+      <dt>Open &nbsp;<span class="alive">✓</span></dt>
+      <dd>They can unfold. <span class="cnq">&ldquo;你現在壓力主要來自哪個部分？&rdquo; / &ldquo;你一般怎麼處理這種壓力？&rdquo;</span></dd>
+    </div>
+    <p>Ask an open question and they open up &mdash; and now you have <strong>countless new core words to capture</strong>. Then you run the three moves again.</p>
+  </div>
+</div>
+
+<div class="loopback">
+  &darr;<br>
+  The open question makes them <strong>unfold</strong> &mdash; and their answer is packed with <strong>new core words to catch</strong>. That is the engine: step 3 doesn't just continue the talk, it <em>manufactures the raw material for the next capture</em>.<br><br>
+  <strong>Capture &rarr; Confirm &rarr; Draw out &nbsp;&#8618;&nbsp; recapture more core words &rarr; …</strong><br>
+  <small>Each open question feeds the next loop. The repetition is structural, never spoken aloud.</small>
+</div>
+
+<hr>
+
+<h2>The rubric &mdash; from the source</h2>
+<p>The transcript doesn't only give the three moves &mdash; each states a <strong>concrete, checkable test</strong>. But there are <strong>two kinds</strong> of check. Three are on <em>what the reply does</em> (process). One &mdash; the real target &mdash; is on <em>what it produced in the other person</em> (outcome): <strong>did they feel heard?</strong> The three process checks exist to create that one outcome.</p>
+
+<div class="check flag">
+  <div class="chead"><span class="cnum">★</span><span class="ctitle">Did they feel heard / understood?</span> <span class="flagtag">the outcome &mdash; the real target</span></div>
+  <p class="ctest">Test: this isn't judged from the reply &mdash; it's read from <strong>their next turn</strong>. The transcript names the tell: <span class="zh">心理防線就開了…他才會繼續說下去</span> &mdash; their guard drops, and only then do they keep talking.</p>
+  <div class="cpair">
+    <div class="cbad"><span class="clbl">✗ not heard</span> they shut down &mdash; a flat &ldquo;嗯&rdquo; / &ldquo;yeah&rdquo;, a topic change, or silence. The reply may have been correct and still failed.</div>
+    <div class="cgood"><span class="clbl">✓ heard</span> their guard drops &mdash; they go deeper, volunteer more, open a new thread. This is the only proof the loop worked.</div>
+  </div>
+  <p class="cwhy">Everything below serves this. A reply can tick all three process checks and still not land; conversely this is what the three moves are <em>for</em>. Measure the loop by what the person does next, not by how the reply reads.</p>
+</div>
+
+<p>The three process checks &mdash; the moves that produce that outcome:</p>
+
+<div class="check">
+  <div class="chead"><span class="cnum">1</span><span class="ctitle">Core word &mdash; the emotional payload, not the topic</span></div>
+  <p class="ctest">Test: did the reply anchor on the <strong>key emotion</strong> the person carried, or on the topic noun?</p>
+  <div class="cpair">
+    <div class="cbad"><span class="clbl">✗ topic</span> catches 項目 / 老闆 (project / boss) &mdash; or the reflex <span class="zh">&ldquo;那你加油啊&rdquo;</span> (&ldquo;hang in there&rdquo;). Conversation dies.</div>
+    <div class="cgood"><span class="clbl">✓ payload</span> catches <span class="zh">壓力大</span> (<em>stressed</em>) &mdash; the emotional carrier, the reason they spoke &mdash; and uses it as the reply's starting point.</div>
+  </div>
+</div>
+
+<div class="check">
+  <div class="chead"><span class="cnum">2</span><span class="ctitle">Resonate <em>and</em> confirm the feeling &mdash; don't recommend, don't just parrot</span></div>
+  <p class="ctest">Two complementary moves: <strong>resonate</strong> (feel <em>with</em> them &mdash; mirror the emotion so they feel understood) <strong>and confirm</strong> (name it and check it lands &mdash; invite the &ldquo;yes, exactly&rdquo;). Test (two parts): (a) does the reply reflect a <strong>feeling</strong> rather than hand over an action? and (b) does it <strong>add specific texture</strong> and seek confirmation &mdash; rather than flatly repeat their words back?</p>
+  <div class="cpair">
+    <div class="cbad">
+      <span class="clbl">✗ recommend, or parrot</span>
+      <strong>Advice:</strong> tells them how to de-stress &mdash; unsolicited fixes (說教 / 建議). Guard stays up.<br>
+      <strong>Parrot:</strong> hollow echo &mdash; <span class="zh">&ldquo;所以你壓力很大&rdquo;</span> (&ldquo;so you're stressed&rdquo;). Just repeating the word isn't confirming the feeling.
+    </div>
+    <div class="cgood">
+      <span class="clbl">✓ confirm + texture</span>
+      names the <em>specific</em> feeling and checks it lands: <span class="zh">&ldquo;每天睜眼就想到還有多少沒做完，晚上躺床上腦子還在轉，對吧&rdquo;</span> (<em>you wake already thinking of all that's undone; you lie in bed and your mind won't stop &mdash; right?</em>). The <span class="zh">對吧</span> (right?) invites them to affirm it. No advice &rarr; guard drops.
+    </div>
+  </div>
+  <p class="cwhy">The tell of a real confirmation: they say <em>&ldquo;yes, exactly&rdquo;</em> &mdash; you named something they felt but hadn't put into words. Parroting their own word back never earns that.</p>
+</div>
+
+<div class="check flag">
+  <div class="chead"><span class="cnum">3</span><span class="ctitle">Open-ended question &mdash; not yes/no</span> <span class="flagtag">the flagship check</span></div>
+  <p class="ctest">Test: can the reply's question be answered <strong>yes/no</strong> (closed &rarr; dead-ends), or does it let them <strong>unfold</strong> (open &rarr; new core words)?</p>
+  <div class="cpair">
+    <div class="cbad"><span class="clbl">✗ yes/no</span> <span class="zh">&ldquo;你壓力大是因為工作太多嗎？&rdquo;</span> (<em>Is it because you have too much work?</em>) &rarr; &ldquo;是。&rdquo; &rarr; cold silence again.</div>
+    <div class="cgood"><span class="clbl">✓ open</span> <span class="zh">&ldquo;壓力主要來自哪個部分？&rdquo; / &ldquo;你一般怎麼處理？&rdquo;</span> (<em>Which part is the stress mainly from? / How do you usually handle it?</em>) &rarr; they expand, and you have countless new core words to catch.</div>
+  </div>
+  <p class="cwhy">This is the most decisive check &mdash; it alone determines whether the conversation continues. A yes/no question ends on a fact and dies; an open one, asked after resonance, hands the thread back.</p>
+</div>
+
+<h2>Why it works</h2>
+<p>Each move earns the next. <strong>Capture</strong> proves you were listening. <strong>Resonance</strong> drops their guard so they'll go further. <strong>Drawing out</strong> is what actually keeps the conversation alive &mdash; a closed, information-only reply (&ldquo;hang in there&rdquo;) shuts it down; an open one that resonated first invites them deeper.</p>
+
+<p>That third move is the bet of the whole design: <strong>the invitation is what opens the conversation up.</strong> Capture and resonance earn the right to it; the open question turns a Q&amp;A into a conversation. Everything else the system does &mdash; memory, the rubric, the training pipeline &mdash; exists to serve these three moves.</p>
+
+<blockquote><p>The value of a conversation is not the information you deliver &mdash; it is the emotional value you create. Understand first; solve only when asked.</p></blockquote>
+
+<hr>
+<p><small>Source: <code>transcript.txt</code> (spoken teaching of the loop). This principle is the policy the rest of the project quantifies and distills &mdash; see <a href="rubric.html">rubric.html</a> (how it's measured), <a href="roadmap-milestones.html">roadmap-milestones.html</a> (how it's shipped), and <code>skills/deep-listener/SKILL.md</code> (the implemented spec).</small></p>
+
+</main>
+</body>
+</html>

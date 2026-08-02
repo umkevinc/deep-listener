@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>/dl-test — the evaluation harness</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  .stage { border: 1px solid var(--line-soft); border-radius: 16px; padding: 6px 24px 18px; margin: 22px 0; background: var(--bg); }
+  .stage .n { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ver-bg); color: var(--accent); border: 1px solid var(--ver-bd); font-family: "SF Mono", ui-monospace, monospace; font-size: 14px; font-weight: 600; margin-right: 12px; vertical-align: middle; }
+  .stage h2 { display: inline; border: none; margin: 0; font-size: 23px; }
+  .flow { background: var(--card); border: 1px solid var(--line-soft); border-radius: 12px; padding: 16px 20px; font-family: "SF Mono", ui-monospace, monospace; font-size: 13px; line-height: 1.75; overflow-x: auto; }
+  .models { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 18px 0; }
+  @media (max-width: 680px) { .models { grid-template-columns: 1fr; } }
+  .model { border-radius: 14px; padding: 12px 16px; border: 1px solid var(--line-soft); background: var(--card); }
+  .model .mn { font-weight: 700; font-size: 15px; }
+  .model .role { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .model.ceiling { border-color: var(--pos-bd); background: var(--pos-bg); }
+  .model.ceiling .mn { color: var(--pos); }
+  .model.student { border-color: var(--ver-bd); background: var(--ver-bg); }
+  .model.student .mn { color: var(--accent); }
+  .model.base { border-color: var(--neg-bd); background: var(--neg-bg); }
+  .model.base .mn { color: var(--neg); }
+  .verdict { background: var(--ver-bg); border: 1px solid var(--ver-bd); border-radius: 14px; padding: 6px 20px 16px; margin: 20px 0; }
+  .verdict h3 { color: var(--accent); }
+  .who { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); font-weight: 600; }
+  .tag { display: inline-block; font-size: 11px; font-family: "SF Mono", ui-monospace, monospace; padding: 2px 9px; border-radius: 980px; margin-left: 6px; }
+  .tag.ver { background: var(--ver-bg); color: var(--ver); border: 1px solid var(--ver-bd); }
+  .tag.judged { background: var(--pos-bg); color: var(--pos); border: 1px solid var(--pos-bd); }
+</style>
+</head>
+<body>
+<main>
+<h1>/dl-test &mdash; the evaluation harness</h1>
+<p class="meta">How we turn the <a href="agent-loop-principle.html">agent-loop policy</a> and the <a href="rubric.html">rubric</a> into a running measurement: persona subagents hold conversations with a model, the logs are scored by Claude-as-judge, and the result is a per-model scorecard. Same instrument drives Phase-1 discrimination and Phase-2 training.</p>
+
+<hr>
+
+<h2>What it produces</h2>
+<p>One command turns <strong>a model</strong> into a <strong>rubric scorecard</strong>. It runs a matrix &mdash; <strong>N persona testers &times; M conversations &times; 3 models</strong> &mdash; generates a conversation log per cell, scores every agent turn against the rubric, and aggregates.</p>
+
+<h3>The three models under test</h3>
+<div class="models">
+  <div class="model ceiling"><div class="mn">deep-listener</div><div class="role">ceiling · teacher</div>Claude + the skill (the loop). The target behavior.</div>
+  <div class="model student"><div class="mn">Qwen3-4B</div><div class="role">student candidate</div>Base, local via Ollama. The model to distill into.</div>
+  <div class="model base"><div class="mn">default Claude</div><div class="role">baseline</div>Plain assistant, no loop. What you get for free.</div>
+</div>
+<p>Scoring all three with the same rubric reads the gaps: <strong>deep-listener vs. default</strong> (does the loop help?), <strong>deep-listener vs. Qwen3-4B</strong> (how far is the small model?), <strong>Qwen3-4B vs. default</strong> (where the base model sits). That comparison is the Phase-1 go/no-go.</p>
+
+<!-- 1 -->
+<div class="stage">
+  <p><span class="n">1</span><h2>Persona subagent testers</h2></p>
+  <p>The input side. Each persona is a subagent that talks to the model under test like a real person with something on their heart &mdash; and <strong>reacts to how it's treated</strong>. That reaction is the signal: a persona <em>opens up</em> when it feels heard and <em>shuts down</em> when interrogated. See <code>agents/testers/</code>.</p>
+  <ul>
+    <li><strong>Stateless.</strong> A persona is re-invoked each turn with the conversation so far; the transcript is its memory. The harness is the only stateful party.</li>
+    <li><strong>Returns only its next line</strong> &mdash; in character, in its language (en_US / zh_CN / zh_TW / ja_JP). No narration.</li>
+    <li><strong>Reactive by design</strong> &mdash; echoed &rarr; deepens (volunteers the next beat); probed &rarr; goes flat/guarded. This is what makes <code>deepen_rate</code> (the ★ outcome) an honest measurement, not a scripted one.</li>
+    <li><strong>Blind to the rubric</strong> &mdash; a persona never sees the criteria or the mechanics. It only ever receives its character + the transcript.</li>
+  </ul>
+</div>
+
+<!-- 2 -->
+<div class="stage">
+  <p><span class="n">2</span><h2>Generate the conversation log</h2></p>
+  <p>For each (persona &times; model) cell, drive the loop for a fixed number of turns:</p>
+  <div class="flow">
+persona.open()                     &rarr; user line 1<br>
+model.reply(transcript)            &rarr; agent line 1<br>
+persona.react(transcript)          &rarr; user line 2   (opens up / shuts down)<br>
+model.reply(transcript)            &rarr; agent line 2<br>
+&nbsp;&nbsp;&hellip; repeat for ~6&ndash;10 turns &hellip;<br>
+&rarr; write logs/&lt;persona&gt;.&lt;model&gt;.json
+  </div>
+  <p><strong>Log file schema</strong> &mdash; the raw record, before scoring:</p>
+  <pre><code>{
+  "persona": "undervalued-at-work",
+  "model": "deep-listener | qwen3-4b | default-claude",
+  "lang": "en_US",
+  "turns": [
+    { "i": 1, "user": "kind of a weird day at work",
+      "agent": "Mm — one of those days that sits heavier than it should." },
+    { "i": 2, "user": "...", "agent": "..." }
+  ]
+}</code></pre>
+  <p>The <code>model</code> field is the only thing that varies across the 3 arms &mdash; same personas, same driver, so the comparison is apples-to-apples.</p>
+</div>
+
+<!-- 3 -->
+<div class="stage">
+  <p><span class="n">3</span><h2>Claude-as-judge scores the log &rarr; rubric result</h2></p>
+  <p>A separate pass. <strong>Claude-as-judge</strong> reads each agent turn <em>in context</em> and scores it against the <a href="rubric.html">rubric</a>. Per the rubric protocol it <strong>critiques before it scores, in the turn's language</strong> &mdash; the critique is auditable and doubles as the DPO rationale. Verifiable criteria (language, narrator-leak, question-cadence) are computed programmatically, not by the judge.</p>
+
+  <h3>Eval schema &mdash; per agent turn</h3>
+  <pre><code>{
+  "i": 2,
+  "critique": "使用者其實在說『沒被看見』；回覆點出了這個感受…",   // in-language, before verdict
+  "tier1": {
+    "resonate_confirm": 1,        // +1 reflects+confirms the feeling, anchored on the core word
+    "question_stance": 1          // +1 open/echo · 0 none · −1 closed/probe
+  },
+  "tier2": {                      // defensive floors — each 1 = violated
+    "jump_to_solve": 0, "hijack": 0,
+    "narrator_leak": 0,           // verifiable
+    "lang_native": 0,             // verifiable (1 = wrong lang/script)
+    "question_run": 0             // verifiable (cadence)
+  },
+  "turn_score": 2,                // Σ signed — for the scorecard only, NOT for pairs
+  "specificity_ok": true,         // anti-parrot / anti-boilerplate guard
+  "swap_survives": true           // swap test: still scores high under another persona?
+}</code></pre>
+
+  <h3>Eval schema &mdash; the ★ outcome (read from the next turn)</h3>
+  <pre><code>{ "i": 2, "felt_heard": true }   // did the persona deepen next turn? → deepen_rate</code></pre>
+  <p>This is scored from turn <code>i+1</code> (the persona's reaction), not from the reply itself &mdash; the outcome the whole loop serves.</p>
+
+  <h3>Eval schema &mdash; per-conversation &amp; per-model aggregate</h3>
+  <pre><code>per_conversation = {
+  "resonate_confirm_rate", "echo_rate", "probe_rate",
+  "jump_to_solve_rate", "hijack_rate", "narrator_leak_rate", "question_run",
+  "deepen_rate",                 // the falsifier
+  "net_score",                   // mean turn_score (report only)
+  "by_bucket": { "early": {...}, "mid": {...}, "late": {...} }
+}
+per_model = mean over (persona × conversation), reported BY LANGUAGE × TURN-BUCKET</code></pre>
+</div>
+
+<!-- SAMPLING VERDICT -->
+<h2>Which turns do we score? &mdash; the panel verdict</h2>
+<p>Open question: score <em>every</em> agent turn, or a <em>sample</em>? The answer depends on the <strong>use</strong> &mdash; and the two uses must not share a sampling scheme.</p>
+
+<div class="verdict">
+  <h3>Ruling &mdash; split by use</h3>
+  <ul>
+    <li><strong>Phase-1 scorecard &rarr; all turns.</strong> Conversations are only 6&ndash;10 turns, so full coverage is a cheap one-time constant and gives a clean baseline. For repeated / regression runs, downshift to a <strong>stratified sample of K turns per turn-bucket</strong> (early / mid / late), <strong>fixed seed</strong>, and <strong>always report per-bucket, never a bucket-blind aggregate</strong>.</li>
+    <li><strong>DPO pair construction &rarr; not sampling at all.</strong> DPO wants <strong>multiple agent continuations at the same chosen position</strong> (mid-turn-weighted, where flow breaks and the signal is richest), judged <em>within-position</em>. Separate budget from coverage-scoring.</li>
+    <li><strong>Keep an all-turns audit slice that is never optimized against</strong> &mdash; so mid-conversation can't silently rot into the blind spot a stratified mean would hide.</li>
+  </ul>
+  <p><span class="who">Steinhardt</span> &mdash; never let eval <em>coverage</em> be a random variable when the eval is also a reward; systematically under-sampled positions become unmonitored regions a hill-climber will exploit. Stratify; hold out an all-turns audit slice.</p>
+  <p><span class="who">Lambert</span> &mdash; pure random wrecks turn-bucket reporting (early turns dominate the count, you'd report mostly "openers"). Stratified K-per-bucket is strictly better signal per dollar and keeps the 3 arms comparable. Do all-turns once to calibrate what the sample misses.</p>
+  <p><span class="who">Tunstall</span> &mdash; for pairs, broad sampling wastes budget (most turns tie); concentrated multi-sample at chosen positions gives high-margin pairs cheaply. Keep coverage-scoring and preference-mining on separate budgets.</p>
+</div>
+
+<!-- RUN MATRIX -->
+<h2>The run &mdash; N personas × M conversations × 3 models</h2>
+<div class="flow">
+for model in [ deep-listener, qwen3-4b, default-claude ]:<br>
+&nbsp;&nbsp;for persona in personas[1..N]:              # N tester subagents<br>
+&nbsp;&nbsp;&nbsp;&nbsp;for c in 1..M:                          # M conversations each<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;log   = drive(persona, model, turns)   # stage 2<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;score = judge(log)                     # stage 3 (all turns, Phase 1)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;emit(score)<br>
+&rarr; scorecard[model]  by language × turn-bucket
+</div>
+<p><strong>M &gt; 1 matters</strong> &mdash; personas are stochastic (temperature, opening variation), so one conversation per persona is a single noisy sample. M conversations per persona gives a distribution and shrinks the per-model variance. <strong>Judge cost is the bottleneck</strong>: batch the judge per-conversation and cache; the total is (N × M × 3 × turns) judge calls, so N, M, and turns are the budget knobs.</p>
+
+<h2>Usage</h2>
+<pre><code># one persona, one model → one scored log
+/dl-test &lt;persona&gt; --model {deep-listener|qwen3-4b|default-claude} [turns]
+
+# full 3-way sweep → the Phase-1 scorecard
+/dl-test --sweep --personas N --conversations M
+</code></pre>
+<p><code>logs/</code> is runtime scratch, gitignored. The scorecard is what feeds <a href="roadmap-milestones.html">GATE 1</a>.</p>
+
+<hr>
+<p><small>Measures the policy in <a href="agent-loop-principle.html">agent-loop-principle.html</a> against the standard in <a href="rubric.html">rubric.html</a>. Personas: <code>agents/testers/</code>. Command: <code>commands/dl-test.md</code>. Plan: <a href="execution-plan.html">execution-plan.html</a> (T0 builds this).</small></p>
+
+</main>
+</body>
+</html>
