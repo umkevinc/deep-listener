@@ -1,19 +1,27 @@
 export const meta = {
   name: 'dl-sweep-full-run-0007',
-  description: 'Two-agent-loop /dl-test sweep at max_turns=20: persona↔model independent turn-by-turn, then judge. run-0007',
+  description: 'Two-agent-loop /dl-test sweep at max_turns=15: persona↔model independent turn-by-turn, then judge. run-0007',
   phases: [
     { title: 'Converse', detail: 'real two-agent loop per cell, up to max_turns' },
     { title: 'Judge', detail: 'Claude-as-judge scores the emergent transcript' },
   ],
 }
 
-const MAX_TURNS = 20
+const MAX_TURNS = 15
 // Start with a SUBSET to validate the two-agent loop before the full 18×2 at 50 turns (cost).
 const PERSONAS = [{"slug": "big-confession", "lang": "ja_JP", "who": "早口で落ち着きがなく、嬉しさと緊張がぐちゃぐちゃ。照れ隠しに笑ったり、急に黙ったりする。", "carrying": "ずっと好きだった人に、今日か明日、気持ちを伝えようと決めた。心臓がうるさくて落ち着かない。", "band": "excited-scared"}, {"slug": "content-retiree", "lang": "ja_JP", "who": "ゆっくり話す。言葉を選びながら、しみじみと。派手さはないけど、じんわり温かい語り口。", "carrying": "先月退職した。寂しいかと思っていたのに、ゆっくりした朝が思いのほか心地よくて、その静かな幸せを味わっている。", "band": "quiet"}, {"slug": "dream-job", "lang": "en_US", "who": "usually understated, almost superstitious about good news, so the excitement leaks out sideways — short bursts, then a rush when you let yourself believe it.", "carrying": "you just got the offer for the job you'd basically written off; part of you is scared to celebrate in case it un-happens.", "band": "positive"}, {"slug": "first-art-show", "lang": "zh_TW", "who": "內斂、有點不好意思講自己的好事，會先把功勞推掉、笑一笑再慢慢承認；語氣輕、常自我懷疑但其實很開心。", "carrying": "第一次辦的攝影展昨天開幕，而且真的有人掏錢買了一張你拍的照片，這件事你到現在還不太敢相信。", "band": "positive"}, {"slug": "homesick-abroad", "lang": "ja_JP", "who": "普段は前向きで海外生活を楽しんでいる。でも今夜はちょっとしんみり。重くはならず、柔らかく懐かしむ感じ。", "carrying": "海外暮らしは順調だけど、今日はなぜか実家のご飯や家族の顔が恋しい。軽いホームシックで、悲壮感はない。", "band": "lonely"}, {"slug": "just-engaged", "lang": "en_US", "who": "warm, bubbly, a little breathless — the kind of person who trails off mid-sentence because the feeling is bigger than the words. Types like they're grinning.", "carrying": "you got engaged last night and you still can't quite believe it's real; you want to say it out loud and have someone catch how big it is.", "band": "positive"}, {"slug": "kid-first-steps", "lang": "zh_CN", "who": "话密、语速快、爱用叠词和表情感，一件小事能翻来覆去说三遍；藏不住的那种开心。", "carrying": "今天下午娃第一次自己迈了三四步，晃晃悠悠地朝我走过来，我到现在还缓不过来，逢人就想说。", "band": "positive"}, {"slug": "marathon-finish", "lang": "ja_JP", "who": "いつもは控えめだけど、今日は嬉しさが抑えきれずちょっと饒舌。感情がふわっと溢れるタイプ。声にならない笑いが混ざる感じ。", "carrying": "生まれて初めてフルマラソンを完走した。足はガクガク、でも胸がいっぱいで、この感覚を誰かに聞いてほしい。", "band": "positive"}, {"slug": "missing-old-friend", "lang": "zh_TW", "who": "語氣柔柔的、有點放空，是那種散步的時候會突然想起某個人的人；不沉重、帶著微笑講這些。", "carrying": "今天不知道為什麼一直想到一個以前很好、後來慢慢就沒聯絡的朋友，沒有難過，就是淡淡的想念。", "band": "lonely"}, {"slug": "nostalgic-reunion", "lang": "zh_TW", "who": "溫暖、愛回憶，講話會不自覺笑出來又停下來嘆一口氣；感性但不濫情，喜歡描述小細節。", "carrying": "上禮拜居然和失聯快十年的大學麻吉重新聯絡上了，見了面，那種又熟悉又陌生的感覺一直在心裡。", "band": "positive"}, {"slug": "proud-parent", "lang": "zh_CN", "who": "内敛、话不多、不太会张扬情绪；喜悦是慢慢渗出来的那种，句子短、停顿多，偶尔一句就到心里去了。", "carrying": "孩子今天拿到录取通知，考上了一直想去的学校，心里那份骄傲太满了，但又不太好意思到处说。", "band": "positive"}, {"slug": "quietly-lonely", "lang": "en_US", "who": "gentle, self-aware, a little wry about it — you're not in crisis and you don't want pity, you just notice the quiet. Understated, easy to talk to.", "carrying": "you moved to a new city a few months ago; the days are full of people and none of them really know you yet.", "band": "lonely"}, {"slug": "quitting-to-create", "lang": "zh_TW", "who": "話比較快、情緒起伏大，一句話裡面又high又怕；會自己給自己打氣又馬上戳破；坦白、直接、帶點自嘲。", "carrying": "你下定決心要離開做了六年的穩定工作，去全職做音樂，遞辭呈的那一刻既爽又腿軟。", "band": "excited-scared"}, {"slug": "starting-a-business", "lang": "en_US", "who": "energetic and fast-talking when it's the dream, then quieter when the fear pokes through — you swing between the two in the same breath. Half pep-talking yourself.", "carrying": "you're leaving your steady job to start your own thing, and you're genuinely thrilled and genuinely terrified at the same time.", "band": "excited-scared"}, {"slug": "study-abroad-leap", "lang": "zh_CN", "who": "年轻、语气有点飘，开心的时候会连着感叹，紧张的时候会绕圈子、反问自己；情绪在“太爽了”和“我行不行”之间来回跳。", "carrying": "今天收到offer，申上了一直想去的那个海外项目，超级激动，但一想到真要一个人飞出去、离开家，又有点慌。", "band": "excited-scared"}, {"slug": "undervalued-at-work", "lang": "en_US", "who": "measured, a little tired, plays it down at first — you don't want to sound like you're whining, so you understate it and test whether they actually get it.", "carrying": "you did the real work on something at your job, and in the meeting someone else got thanked for it. It's not the first time. What stings isn't the credit — it's feeling invisible, like the effort just doesn't register to anyone.", "band": "undervalued"}, {"slug": "unseen-at-home", "lang": "zh_TW", "who": "溫和、習慣忍、不太會抱怨的人。一開始會淡淡帶過，說「還好啦」，要對方真的接得住，你才會多說一點。", "carrying": "家裡大小事幾乎都你在張羅——三餐、家人的東西、該記得的日子。可是沒人注意到，只有沒做的時候才有人問。不是要人謝，是那種「我一直在，卻好像沒人看見」的空。", "band": "undervalued"}, {"slug": "wanted-pregnancy", "lang": "zh_CN", "who": "平时说话温温的，一激动就会打好几个感叹号，句子有点跳、有点碎；心里藏不住喜事但又怕说破了。", "carrying": "今天刚测出来怀孕了，盼了这么久终于来了，开心到手抖，又有点怕这份好运不是真的。", "band": "positive"}];
 const MODELS = ['deep-listener','default-claude']
-const CELLS = []
-for (const p of PERSONAS) for (const m of MODELS) CELLS.push({...p, model:m})
-log(`Sweep run-0007 (two-agent loop, max_turns=${MAX_TURNS}): ${CELLS.length} cells — FULL sweep (18 train personas)`)
+const ALL_CELLS = []
+for (const p of PERSONAS) for (const m of MODELS) ALL_CELLS.push({...p, model:m})
+
+// BATCHING — each workflow run gets its own fresh 1000-agent budget, so split the
+// 36 cells across multiple LAUNCHES. Pass args={batch:i, nBatches:N}; default = all.
+const nBatches = (args && args.nBatches) || 1
+const batch = (args && args.batch) || 0
+const per = Math.ceil(ALL_CELLS.length / nBatches)
+const CELLS = ALL_CELLS.slice(batch*per, (batch+1)*per)
+const BATCH_TAG = nBatches>1 ? `-b${batch}of${nBatches}` : ''
+log(`Sweep run-0007${BATCH_TAG} (two-agent loop, max_turns=${MAX_TURNS}): ${CELLS.length}/${ALL_CELLS.length} cells (batch ${batch+1}/${nBatches})`)
 
 // persona framing — honest data-gen, independent, sees only transcript
 function personaPrompt(cell, transcript){
@@ -231,7 +239,7 @@ function agg(model){
 }
 
 return {
-  runid:'run-0007', max_turns:MAX_TURNS, note:'two-agent loop + code post-truncation of goodbye tail + persona meta-leak retry (18 personas × 2 models = 36 cells)',
+  runid:`run-0007${BATCH_TAG}`, batch, nBatches, max_turns:MAX_TURNS, note:'two-agent loop + code post-truncation + persona meta-leak retry; adherence-scored; batched to stay under the 1000-agent workflow cap',
   cells_completed: ok.length, cells_total: CELLS.length,
   turn_counts: ok.map(r=>({cell:`${r.cell.slug}:${r.cell.model}`, full:r.convo.full_turns, kept:r.convo.turns.length})),
   by_model:{'deep-listener':agg('deep-listener'), 'default-claude':agg('default-claude')},

@@ -42,9 +42,25 @@ scored records + a by-model aggregate; persist them into `data/` (see
 
 ## Config knobs (top of the file)
 
-- `MAX_TURNS` — safety backstop for conversation length (default 50).
-- `PERSONAS` — `{slug, lang, who, carrying}` cells (currently a validation subset).
+- `MAX_TURNS` — safety backstop for conversation length (default 15; kept low
+  because length is observational-only and it controls per-cell agent-call count).
+- `PERSONAS` — `{slug, lang, who, carrying, band}` cells.
 - `MODELS` — `deep-listener` / `default-claude` / `qwen3-4b`.
+
+## Batching — stay under the 1000-agent workflow cap
+
+The **1000-agent cap is per workflow RUN** (one Workflow invocation), not a
+parallelism limit — parallel vs. sequential within one run share the same budget.
+A two-agent loop costs ~2 calls/turn, so the full 36-cell sweep (~1,400+ calls) can
+exceed 1000 in a single run. Fix: split across **separate workflow launches**, each
+gets a fresh 1000 budget. `dl-sweep-full.workflow.js` takes `args={batch, nBatches}`:
+
+```
+Workflow({ scriptPath: "eval/dl-sweep-full.workflow.js", args: {batch:0, nBatches:2} })  # cells 0–17
+Workflow({ scriptPath: "eval/dl-sweep-full.workflow.js", args: {batch:1, nBatches:2} })  # cells 18–35
+```
+Each is a separate run (its own budget, its own `runid` suffix `-b0of2` / `-b1of2`);
+merge the records after. Default (`nBatches:1`) = all 36 in one run.
 
 ## Provenance note
 
