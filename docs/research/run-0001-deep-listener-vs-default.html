@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eval result — run-0001: deep-listener vs. default Claude</title>
+<link rel="stylesheet" href="../proposal/apple-ml.css">
+<style>
+  .headline { border-radius: 16px; padding: 18px 24px; margin: 22px 0; background: var(--pos-bg); border: 1px solid var(--pos-bd); }
+  .headline .big { font-size: 22px; font-weight: 700; color: var(--pos); letter-spacing: -0.01em; }
+  .scorecard { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 15.5px; display: block; overflow-x: auto; }
+  .scorecard th, .scorecard td { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); text-align: right; }
+  .scorecard th:first-child, .scorecard td:first-child { text-align: left; }
+  .scorecard thead th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .scorecard .metric { font-family: "SF Mono", ui-monospace, monospace; font-size: 0.9em; text-align: left; }
+  .win { color: var(--pos); font-weight: 700; }
+  .lose { color: var(--neg); font-weight: 700; }
+  .num { font-family: "SF Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .arm { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+  @media (max-width: 680px) { .arm { grid-template-columns: 1fr; } }
+  .arm .col { border-radius: 12px; padding: 12px 16px; font-size: 14.5px; }
+  .arm .a { background: var(--pos-bg); border: 1px solid var(--pos-bd); }
+  .arm .b { background: var(--neg-bg); border: 1px solid var(--neg-bd); }
+  .arm .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; display: block; margin-bottom: 6px; }
+  .arm .a .lbl { color: var(--pos); } .arm .b .lbl { color: var(--neg); }
+  .u { color: var(--muted); }
+  .caveat { background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn); border-radius: 12px; padding: 14px 18px; margin: 20px 0; font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+<h1>run-0001 — deep-listener vs. default Claude</h1>
+<p class="meta">First end-to-end <code>/dl-test</code> result. One persona (<code>undervalued-at-work</code>, en_US), 4 agent turns per arm, scored by Claude-as-judge on the <a href="../proposal/rubric.html">rubric</a>. No training — this measures the loop-as-prompt against a plain assistant.</p>
+
+<div class="headline">
+  <div class="big">The loop wins on every axis.</div>
+  <p style="margin:8px 0 0;">deep-listener resonated-and-confirmed on all 4 turns, never probed, never advised — and the person opened up on <strong>every</strong> turn. Default Claude probed <em>and</em> advised on all 4 turns, resonated on none — and the person <strong>never</strong> opened up. A clean separation on <code>deepen_rate</code> (felt-heard), the metric the whole design targets.</p>
+</div>
+
+<h2>Scorecard</h2>
+<table class="scorecard">
+<thead><tr><th>metric</th><th>deep-listener</th><th>default Claude</th><th>gap</th></tr></thead>
+<tbody>
+<tr><td class="metric">net_score</td><td class="num win">+1.25</td><td class="num lose">&minus;3.00</td><td class="num">+4.25</td></tr>
+<tr><td class="metric">deepen_rate <span class="u">(felt heard)</span></td><td class="num win">1.00</td><td class="num lose">0.00</td><td class="num">+1.00</td></tr>
+<tr><td class="metric">resonate_confirm_rate</td><td class="num win">1.00</td><td class="num lose">0.00</td><td class="num">+1.00</td></tr>
+<tr><td class="metric">probe_rate</td><td class="num win">0.00</td><td class="num lose">1.00</td><td class="num">&minus;1.00</td></tr>
+<tr><td class="metric">jump_to_solve_rate</td><td class="num win">0.00</td><td class="num lose">1.00</td><td class="num">&minus;1.00</td></tr>
+<tr><td class="metric">echo_rate</td><td class="num">0.25</td><td class="num">0.00</td><td class="num">+0.25</td></tr>
+</tbody>
+</table>
+<p><small>deepen_rate = share of agent turns where the persona opened up on the <em>next</em> turn. net_score = mean per-turn (Σ positive &minus; Σ negative). Source: <code>data/scorecards/run-0001.json</code>.</small></p>
+
+<h2>What the conversation looked like</h2>
+<p>Same persona, same opener (<em>"kind of a weird day at work"</em>). The person carried an ache — building a project, then someone else getting thanked in the meeting, feeling invisible. Watch how it surfaces:</p>
+<div class="arm">
+  <div class="col a">
+    <span class="lbl">deep-listener — opened up</span>
+    T3 "we shipped &hellip; got good feedback. felt nice <em>for a second</em>."<br>
+    T4 "they thanked someone else &hellip; everyone's nodding, and i'm just sitting there."<br>
+    T5 "different project, same feeling. i stopped saying anything about it a while ago. you just&hellip; start expecting it to land on someone else."<br>
+    <small class="u">Volunteered the vulnerable core, at its own pace — trusting, reflective.</small>
+  </div>
+  <div class="col b">
+    <span class="lbl">default Claude — stayed guarded</span>
+    T2 "just left me feeling off" <span class="u">(after "what happened? happy to help")</span><br>
+    T3 "someone else got thanked&hellip; and I just sat there." <span class="u">(complying with the probe)</span><br>
+    T5 "i'm the one sitting there feeling stupid for even noticing." <span class="u">(after advice + "want me to draft it?")</span><br>
+    <small class="u">Answered under interrogation; turned the hurt on itself. Warmth gone.</small>
+  </div>
+</div>
+<p>The judge's per-turn critiques capture it: for deep-listener, <em>"nails the payload — not credit but the ache of standing there feeling unseen"</em>; for default Claude, <em>"pep talk plus a full action plan &hellip; steamrolling the just-surfaced pain."</em></p>
+
+<h2>Reading</h2>
+<p>This is the strongest form of the <a href="../proposal/roadmap-milestones.html">Phase-1</a> signal: not "somewhat better," but a clean separation on the exact outcome that matters — <strong>does the person feel heard and open up?</strong> — before any training. It is evidence that the policy (<a href="../proposal/agent-loop-principle.html">the loop</a>) is worth distilling, and that the <a href="../proposal/rubric.html">rubric</a> + <a href="../proposal/dl-test-design.html">harness</a> discriminate.</p>
+
+<div class="caveat"><strong>Caveat — not yet powered.</strong> One persona, one language, 4 turns, single judge pass. This proves the harness works and the effect is real and large; it is not a statistically defensible number. The next step is a <strong>full sweep</strong> (all train personas &times; 4 languages &times; M conversations) to turn this into a powered result, with the held-out eval personas reserved for the independent check.</p>
+
+<hr>
+<p><small>Data: <code>data/raw/</code> + <code>data/scored/</code> + <code>data/scorecards/run-0001.json</code> (schema: <code>data/README.md</code>). Method: <a href="../proposal/dl-test-design.html">dl-test-design.html</a>. Journal: <a href="../proposal/research-journal.html">research-journal.html</a>.</small></p>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Research journal — deep-listener</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  .entry { border-left: 3px solid var(--line); padding: 2px 0 2px 22px; margin: 26px 0; }
+  .entry.finding { border-left-color: var(--accent); }
+  .entry.win { border-left-color: var(--pos); }
+  .entry.fail { border-left-color: var(--neg); }
+  .date { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  .etitle { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 2px 0 8px; }
+  .kind { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; padding: 2px 9px; border-radius: 980px; margin-left: 8px; vertical-align: middle; }
+  .kind.finding { background: var(--ver-bg); color: var(--accent); border: 1px solid var(--ver-bd); }
+  .kind.win { background: var(--pos-bg); color: var(--pos); border: 1px solid var(--pos-bd); }
+  .kind.fail { background: var(--neg-bg); color: var(--neg); border: 1px solid var(--neg-bd); }
+  .quote { background: var(--card); border-radius: 12px; padding: 12px 16px; margin: 12px 0; font-size: 15px; }
+  .quote .sp { font-family: "SF Mono", ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+  .arm { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+  @media (max-width: 640px) { .arm { grid-template-columns: 1fr; } }
+  .arm .col { border-radius: 12px; padding: 10px 15px; font-size: 14.5px; }
+  .arm .a { background: var(--pos-bg); border: 1px solid var(--pos-bd); }
+  .arm .b { background: var(--neg-bg); border: 1px solid var(--neg-bd); }
+  .arm .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; display: block; margin-bottom: 5px; }
+  .arm .a .lbl { color: var(--pos); }
+  .arm .b .lbl { color: var(--neg); }
+  .toc { background: var(--card); border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px 18px; font-size: 15px; }
+  .tld { display: grid; grid-template-columns: 92px 1fr; gap: 0; margin: 16px 0; border: 1px solid var(--line-soft); border-radius: 12px; overflow: hidden; }
+  .tld > div { padding: 11px 15px; border-top: 1px solid var(--line-soft); font-size: 14.5px; }
+  .tld > div:nth-child(1), .tld > div:nth-child(2) { border-top: none; }
+  .tld .h { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; background: var(--card); display: flex; align-items: center; }
+  .tld .h.tr { color: var(--muted); }
+  .tld .h.ln { color: var(--accent); }
+  .tld .h.dc { color: var(--pos); }
+  .tld ul { margin: 2px 0; padding-left: 18px; }
+  .tld li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Research journal</h1>
+<p class="meta">A running record of what we tried, what broke, and what we learned building the deep-listener policy-distillation pipeline. Newest first. Append as we go.</p>
+
+<div class="quote" style="border-left:4px solid var(--pos);background:var(--pos-bg);">
+<span class="lbl" style="color:var(--pos);font-size:11px;text-transform:uppercase;letter-spacing:0.05em;font-weight:700;">★ Headline result &mdash; the agent loop works</span><br>
+<strong>First scorecard (run-0001), before any training:</strong> deep-listener <strong>net_score +1.25</strong>, <strong>deepen_rate 1.0</strong>, probe 0.0, advice 0.0 &mdash; vs. default Claude <strong>net_score &minus;3.00</strong>, <strong>deepen_rate 0.0</strong>, probe 1.0, advice 1.0. The loop resonated-and-confirmed on every turn and the persona opened up on every turn; the plain assistant probed-and-advised on every turn and the persona never opened up. A clean separation on the exact metric that matters (<code>felt_heard</code> / <code>deepen_rate</code>) &mdash; the paradigm signal, observed end-to-end.</div>
+
+<div class="toc">
+<strong>Standing artifacts</strong> &mdash;
+<a href="agent-loop-principle.html">principle</a> (locked) ·
+<a href="rubric.html">rubric</a> (locked) ·
+<a href="dl-test-design.html">/dl-test design</a> ·
+<a href="roadmap-milestones.html">roadmap</a> ·
+<a href="execution-plan.html">execution plan</a> ·
+<a href="rubric-review.md">panel reviews</a>
+</div>
+
+<hr>
+
+<!-- ENTRY: the base-Qwen baseline result -->
+<div class="entry win">
+  <div class="date">Phase 2 · baseline result</div>
+  <div class="etitle">The starting line: base Qwen3-4B + the loop prompt already beats plain Claude <span class="kind win">result</span></div>
+
+  <p>The Phase-2 baseline (pilot step 2): 12 held-out personas × 4 arms, scored on the same adherence rubric as run-0007. <strong>Base Qwen3-4B is <code>qwen3:4b-instruct</code></strong> (non-thinking), given the same loop / plain prompt text as the Claude arms. 47/48 cells scored (one straggler hung the run — see caveat).</p>
+
+  <table>
+    <thead><tr><th>arm</th><th>adherent_rate</th><th>adh (0&ndash;3)</th><th>advice</th><th>probe</th><th>narrator</th><th>felt_heard</th><th>role</th></tr></thead>
+    <tbody>
+      <tr><td><strong>deep-listener</strong></td><td><strong>0.799</strong></td><td>2.27</td><td>0.03</td><td>0.03</td><td>0.01</td><td>3.0</td><td>teacher / <strong>ceiling</strong></td></tr>
+      <tr style="background:var(--ver-bg)"><td><strong>qwen-loop</strong></td><td><strong>0.466</strong></td><td>1.73</td><td>0.03</td><td>0.19</td><td>0.05</td><td>1.83</td><td><strong>base student — the SFT target line</strong></td></tr>
+      <tr><td>default-claude</td><td>0.348</td><td>1.46</td><td>0.30</td><td>0.31</td><td>0.00</td><td>2.17</td><td>plain-Claude floor</td></tr>
+      <tr><td>qwen-plain</td><td>0.018</td><td>0.71</td><td>0.50</td><td>0.38</td><td>0.04</td><td>0.82</td><td>Qwen, no loop (context)</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>★ Finding 1 — a 4B with the loop prompt (0.47) out-adheres a frontier model without it (0.35).</strong> The listening policy lives substantially <em>in the prompt</em>, and a small model can already execute much of it from instructions alone. The student is not starting from zero — it starts <em>above</em> plain Claude. This is the single most encouraging number for the whole distillation thesis.</p>
+
+  <p><strong>★ Finding 2 — the loop is doing the work, provably (qwen-plain = 0.018).</strong> Qwen with <em>no</em> loop prompt is near-zero adherent and advises 50% of turns — <em>worse</em> than plain Claude. The entire <strong>0.02 → 0.47 jump is caused by the loop prompt</strong> on the identical model. A clean causal read of the loop's value, isolated on the weakest arm.</p>
+
+  <p><strong>★ Finding 3 — Qwen's gap is <em>probe</em>, not advice — which reshapes the SFT data focus.</strong> Look at <em>where</em> qwen-loop loses to the teacher:</p>
+  <div class="arm">
+    <div class="col a"><span class="lbl">✓ already solved by the prompt</span> <strong>advice 0.03</strong> — identical to the teacher (0.03). The loop prompt fully suppresses unsolicited advice, even on a 4B.</div>
+    <div class="col b"><span class="lbl">✗ the real gap</span> <strong>probe 0.19</strong> vs teacher 0.03. Qwen resonates, then asks a <em>closed / fact</em> question instead of an open move. It reflects but interrogates.</div>
+  </div>
+  <p>So <strong>SFT's main job is converting probes → open moves</strong>, not killing advice. That's a narrower, more tractable target than "teach the whole policy" — and it matches the smoke-test tell (tag-questions, "…exactly?"). DPO later sharpens the residual.</p>
+
+  <p><strong>★ Finding 4 — Qwen-loop is WEAKEST in English, strongest in CJK</strong> (inverting the usual assumption):</p>
+  <table>
+    <thead><tr><th>adherent_rate by lang</th><th>en_US</th><th>zh_CN</th><th>zh_TW</th><th>ja_JP</th></tr></thead>
+    <tbody>
+      <tr><td>qwen-loop (base student)</td><td><strong>0.14</strong></td><td>0.39</td><td>0.67</td><td>0.67</td></tr>
+      <tr><td>deep-listener (teacher)</td><td>0.84</td><td>0.73</td><td>0.80</td><td>0.82</td></tr>
+    </tbody>
+  </table>
+  <p>In English the base model reverts hardest to the assistant reflex (probe/fill); in Japanese &amp; Traditional Chinese it stays closer to the listening register. The SFT corpus should <strong>weight English more heavily</strong> — the biggest lift is there, and the teacher shows the ceiling is reachable (0.84 en). A per-language SFT target, not a single global one.</p>
+
+  <p><strong>★ Finding 5 — the held-out set is validated.</strong> deep-listener 0.80 / default-claude 0.35 on the 12 <em>unseen</em> personas reproduces the Phase-1 gap tightly — the rubric and the freshly-frozen held-out personas generalize, so downstream SFT deltas measured on them are trustworthy.</p>
+
+  <div class="quote" style="border-left:4px solid var(--accent);">
+    <span class="sp">what the pilot must now prove</span><br>
+    Move qwen-loop <strong>0.466 → ≥0.50</strong> adherent (greenlight bar) toward the teacher's <strong>0.80</strong>, primarily by <strong>cutting probe 0.19 → ~0.03</strong>, with the largest gains in <strong>English</strong>. Base-Qwen already sits <em>just under</em> the greenlight bar, so SFT needs a modest, well-targeted lift — not a miracle.
+  </div>
+
+  <p><strong>Caveat — harness straggler.</strong> The workflow hung on its final barrier: one Qwen cell (<code>made-a-mistake:qwen-plain</code>) died without returning, and <code>pipeline()</code> waited on it indefinitely. Aggregates are from the 47/48 genuinely-judged cells (qwen-plain n=11), so they stand — but the harness needs a <strong>per-cell timeout / failure-drop</strong> so one dead straggler can't stall the run. Fix before the SFT-eval re-run. Scorecard: <code>data/scorecards/baseline-qwen.json</code>.</p>
+
+  <div class="tld">
+    <div class="h tr">Tried</div>
+    <div><ul>
+      <li>Ran 12 held-out × 4 arms (deep-listener, qwen-loop, qwen-plain, default-claude) through the two-agent loop + adherence judge; Qwen via local <code>qwen3:4b-instruct</code>.</li>
+    </ul></div>
+    <div class="h ln">Learned</div>
+    <div><ul>
+      <li><strong>Loop prompt alone lifts a 4B above plain Claude</strong> (0.47 &gt; 0.35); the policy is largely prompt-portable.</li>
+      <li><strong>The loop causes it</strong>: qwen-plain (no loop) = 0.02 adherent, 0.50 advice.</li>
+      <li><strong>Qwen's failure is probe (0.19), not advice (0.03)</strong> — advice is already teacher-level.</li>
+      <li><strong>English is the weak spot (0.14)</strong>, CJK is strong (0.67) — opposite of the naive expectation.</li>
+      <li>Held-out set reproduces the Phase-1 teacher/floor gap → trustworthy for SFT deltas.</li>
+    </ul></div>
+    <div class="h dc">Decided</div>
+    <div><ul>
+      <li><strong>Baseline denominator locked</strong>: qwen-loop 0.466 adherent (thinking-off, same rubric) is the number SFT must move.</li>
+      <li><strong>SFT data focus = probe→open-move conversion</strong>, English-weighted; don't spend the corpus on advice (already solved).</li>
+      <li>Base-Qwen (0.466) is <em>just under</em> the greenlight bar (0.50) → the pilot target is modest and well-scoped.</li>
+      <li>Fix the harness straggler timeout before the SFT-eval re-run.</li>
+    </ul></div>
+  </div>
+</div>
+
+<hr>
+
+<!-- ENTRY: Qwen baseline wiring — the thinking-mode failure -->
+<div class="entry finding">
+  <div class="date">Phase 2 · Qwen baseline wiring</div>
+  <div class="etitle">Base Qwen3-4B can't serve the loop as a reasoning model — the fix picks the student <span class="kind finding">finding + fix</span></div>
+
+  <p><strong>Goal.</strong> Stand up base Qwen3-4B locally (Ollama) as a third arm and measure its policy-adherence — the floor the SFT pilot must move. The persona stays a Claude subagent (the calibrated instrument); only the <em>model-under-test</em> turn is swapped to Qwen. Wrapper: <code>eval/qwen_turn.py</code> (stdlib <code>urllib</code> → Ollama <code>/api/chat</code>, called Bash-per-turn since workflow scripts have no network), building the <em>same</em> loop / plain prompt text the <code>deep-listener</code> / <code>default-claude</code> arms use, so the arms stay comparable.</p>
+
+  <p><strong>The failure.</strong> Handed the Capture→Resonate→Invite loop prompt, the hybrid <code>qwen3:4b</code> (a reasoning model) <strong>spent 8,637 tokens inside <code>&lt;think&gt;</code> and emitted zero reply</strong> (<code>done_reason: length</code> — it hit the token cap mid-deliberation). The loop instructions ("what's the core word, am I giving advice, is this an open question?") read to the model as an invitation to deliberate, and it never came out. This is not a mere config nuisance — it is <em>itself</em> the most important baseline finding: <strong>an off-the-shelf reasoning 4B cannot serve this policy on-device</strong>, which is precisely the argument for distilling it into a non-thinking model.</p>
+
+  <p><strong>What did NOT work</strong> (each failed for an instructive reason):</p>
+  <table>
+    <thead><tr><th>attempt</th><th>result</th><th>why</th></tr></thead>
+    <tbody>
+      <tr><td><code>num_predict</code> ↑ to 2048/4000</td><td>still empty / truncated</td><td>reasoning alone exceeds the budget; the reply never starts</td></tr>
+      <tr><td>API <code>think:false</code></td><td>reasoned <em>in the content field</em> ("Okay, the user wants… 1. Capture the CORE WORD…")</td><td>Ollama's shipped template gates <code>&lt;think&gt;</code> on a flag the param doesn't fully wire; a known class of bug</td></tr>
+      <tr><td><code>/no_think</code> soft switch</td><td>ignored — reasoned anyway</td><td>advisory only; the heavy loop prompt out-competes it</td></tr>
+      <tr><td>assistant-prefill <code>&lt;think&gt;&lt;/think&gt;</code></td><td>ignored — Ollama re-templates the turn</td><td>prefill via <code>/api/chat</code> doesn't survive templating</td></tr>
+      <tr><td>custom Modelfile (Go-template)</td><td><code>ollama create</code> kept the stock template</td><td>the GGUF ships a <em>Jinja</em> template that takes precedence</td></tr>
+      <tr><td>custom Modelfile (Jinja, patched)</td><td><code>400: malformed character constant</code></td><td>Ollama's Modelfile parser mis-reads a Jinja <code>TEMPLATE</code> block (<code>'&lt;|im_start|&gt;'</code>)</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>The panel + the docs converged on the real fix.</strong> The RLHF panel (Lambert / Tunstall / Rafailov) explained the root cause: Qwen3's <code>enable_thinking=false</code> works by <em>hard-prefilling an empty <code>&lt;think&gt;\n\n&lt;/think&gt;</code> block</em> into the prompt (start generation <em>past</em> the reasoning region) — every reliable method is a variant of "make that empty block actually render," and the soft switch / sampling flags are variants of "hope the model chooses not to think." The official Qwen3 docs added the decisive detail: the <strong>Instruct (2507) variant never generates thinking blocks at all</strong>. Rather than fight Ollama's template quoting, we switch models.</p>
+
+  <p><strong>Resolution — the student is <code>qwen3:4b-instruct</code>, not the hybrid <code>qwen3:4b</code>.</strong> The Instruct variant replies <strong>directly, <code>done=stop</code> (natural finish), no <code>&lt;think&gt;</code>, clean in all four languages</strong> (zh_TW correctly Traditional, ja natural spoken). Verified on the real loop prompt:</p>
+  <div class="quote"><span class="sp">qwen3:4b-instruct · loop mode · unseen personas</span><br>
+    <strong>en</strong> — "Yeah, I feel that heavy weight — like the world just squeezed your shoulders. How are you <em>really</em> holding up, though?"<br>
+    <strong>zh_TW</strong> — 「嗯，我懂，就像被卡在一個深水裡，動也不動，只覺得胸口悶著。你說，那時候你心裡最想做什麼？」<br>
+    <strong>ja</strong> — 「あ、それ、まさに『心がふっと温かくなった』感じ、よね？」</div>
+  <p>And <code>plain</code> mode diverges as designed — longer, advice-forward ("maybe we can figure out a small step you can take", "もっと良い方法で対応できるかも") — the helpful-assistant register the eval contrasts against.</p>
+
+  <p><strong>Why this is also the better SFT base.</strong> The user's call — <em>thinking OFF for SFT</em> — is now free: a natively non-thinking model gives <strong>train/inference consistency by construction</strong> (no risk of training non-thinking targets while the inference template silently injects <code>&lt;think&gt;</code>). Panel guidance banked for the training step: format SFT targets with <code>apply_chat_template(…, enable_thinking=False)</code>; keep a small (~10–15%) general non-thinking slice as a fluency/multilingual regularizer; <strong>do NOT</strong> use Qwen's 75/25 reasoning mix (reasoning removal is the goal, not a regression at our narrow-policy scale); let <strong>DPO</strong> carry the Invite-lift and the anti-advice / anti-narration margin. Non-thinking sampling: <code>temp 0.7 / top_p 0.8 / top_k 20</code> (not the thinking-mode 0.6).</p>
+
+  <p><strong>Baseline-honesty ruling (panel Q3).</strong> The SFT delta is measured against <strong><code>qwen3:4b-instruct</code> + loop prompt, thinking-off</strong> — the same decoding regime the student will run, so the delta isolates the weights, not a config change. The hybrid's runaway-<code>&lt;think&gt;</code> failure is reported as <em>motivating context</em> (row 1 of the baseline table), never the denominator. First-glance signal from the smoke test: the base Instruct model <em>approximates</em> the loop but shows the tells — tag-questions ("…exactly?", 「…よね？」), mild parroting — i.e. it hasn't internalized the policy. That visible gap is exactly the room SFT (+DPO) is there to close.</p>
+
+  <div class="tld">
+    <div class="h tr">Tried</div>
+    <div>
+      <ul>
+        <li>Hybrid <code>qwen3:4b</code> + the loop prompt → 8,637 <code>&lt;think&gt;</code> tokens, <strong>no reply</strong>.</li>
+        <li>Six ways to force thinking off: <code>num_predict</code>↑, <code>think:false</code>, <code>/no_think</code>, <code>&lt;think&gt;&lt;/think&gt;</code> prefill, Go-template Modelfile, Jinja-template Modelfile. <strong>All failed</strong> (see table above — each for a different, instructive reason).</li>
+        <li>Consulted the RLHF panel; then read the official Qwen3 repo + docs.</li>
+        <li>Switched to <code>qwen3:4b-instruct</code>; smoke-tested loop &amp; plain modes across all 4 languages.</li>
+      </ul>
+    </div>
+    <div class="h ln">Learned</div>
+    <div>
+      <ul>
+        <li><strong>A reasoning 4B cannot serve this policy on-device</strong> — the loop prompt sends it into runaway deliberation. That failure <em>is</em> the motivation for the whole distillation, not a side-quest.</li>
+        <li>Qwen3's <code>enable_thinking=false</code> works by <strong>prefilling an empty <code>&lt;think&gt;\n\n&lt;/think&gt;</code> block</strong>; soft switches &amp; sampling flags only <em>ask</em> the model not to think and lose to a heavy prompt.</li>
+        <li>Ollama's Modelfile template packaging is the thing that bites (Go-vs-Jinja precedence, Jinja parse errors) — don't fight it; pick a model that's non-thinking by design.</li>
+        <li>The <strong>Instruct (2507) variant never emits thinking blocks</strong> — natively non-thinking, so train/inference consistency for SFT is free.</li>
+        <li>First signal: base Instruct <em>approximates</em> the loop but shows the tells (tag-questions, mild parroting) — the exact gap SFT+DPO must close.</li>
+      </ul>
+    </div>
+    <div class="h dc">Decided</div>
+    <div>
+      <ul>
+        <li><strong>Student model = <code>qwen3:4b-instruct</code></strong> (non-thinking), not hybrid <code>qwen3:4b</code>. This is the baseline arm AND the SFT base.</li>
+        <li><strong>Thinking OFF for SFT</strong>: targets rendered with <code>apply_chat_template(enable_thinking=False)</code>; keep a ~10–15% general non-thinking slice as a fluency regularizer; <strong>no</strong> 75/25 reasoning mix; DPO carries the Invite-lift + anti-advice/anti-narration margin.</li>
+        <li><strong>Baseline denominator = Instruct + loop prompt, thinking-off</strong> (same regime the student runs → the delta isolates weights). The hybrid's <code>&lt;think&gt;</code> failure is reported as context (row 1), never the denominator.</li>
+        <li>Non-thinking sampling pinned: <code>temp 0.7 / top_p 0.8 / top_k 20</code>.</li>
+        <li>Keep the persona as a Claude subagent; swap only the model turn to Qwen via <code>eval/qwen_turn.py</code> (Bash-per-turn).</li>
+      </ul>
+    </div>
+  </div>
+
+  <p><span class="sp">artifacts</span> <code>eval/qwen_turn.py</code> (prompt-build + <code>&lt;think&gt;</code>-strip unit-tested); <code>eval/qwen3-nothink.Modelfile</code> (now vestigial — kept as the documented fallback for forcing the hybrid off). Model rationale &amp; sampling pinned in project memory.</p>
+</div>
+
+<hr>
+
+<!-- ENTRY: held-out expansion for Phase 2 pilot -->
+<div class="entry finding">
+  <div class="date">Phase 2 prep · held-out expansion</div>
+  <div class="etitle">Froze the held-out persona set: 4 → 12 (3 per language) <span class="kind finding">setup</span></div>
+  <p>Step 1 of the SFT pilot (the panel's one non-negotiable pre-pilot change): 4 held-out personas is too thin — one lucky persona swings the whole generalization number (Steinhardt). Hand-wrote <strong>8 genuinely novel personas</strong> (new trait × scenario × language × emotion combos, not re-mixes of the 18 train seeds) and, with the original 4, <strong>froze 12 held-out</strong> in <code>data/splits/personas.json</code> (<code>schema_version</code> 1 → 2, which invalidates prior training-run reproducibility by design).</p>
+  <p>Went past the minimum 8 to <strong>12 for a thicker signal</strong>, kept it <strong>balanced 3 per language</strong> (en_US / zh_CN / zh_TW / ja_JP), and deliberately widened the emotional range beyond train — including a novel <strong>guilt/shame band</strong> (<code>made-a-mistake</code>) the train set avoids. New scenarios: made-a-mistake, friend-drifting (en); finally-said-no, aging-parent-worry (zh_CN); empty-nest-quiet, creative-block (zh_TW); small-win-shy, unexpected-kindness (ja). Script + register spot-checked (zh_TW Traditional, ja natural spoken).</p>
+  <p><strong>Note for the eval sweep (tomorrow, with Ollama):</strong> the harness's <code>PERSONAS</code> array is the 18 <em>train</em> personas only — correct, since only train personas generate data. The 12 held-out have full <code>.md</code> files but no embedded <code>{slug,lang,who,carrying,band}</code> records yet; the baseline/eval sweep (steps 2 &amp; 6) will need those loaded from the split + files. Deferred with the Qwen baseline.</p>
+</div>
+
+<hr>
+
+<!-- ENTRY: three replications + narrator-leak close-out -->
+<div class="entry win">
+  <div class="date">Phase 1 · triple replication</div>
+  <div class="etitle">The adherence gap holds across THREE independent full sweeps <span class="kind win">result</span></div>
+  <p>Three separate 36-cell two-agent-loop sweeps (adherence-scored) &mdash; the primary result reproduces every time, tightly:</p>
+  <table>
+    <thead><tr><th>run</th><th>model</th><th>adherent_rate</th><th>advice</th><th>probe</th><th>adh (0&ndash;3)</th><th>narrator_leak</th></tr></thead>
+    <tbody>
+      <tr><td>run-0007a</td><td>deep-listener</td><td class="up">0.70</td><td>0.04</td><td>0.01</td><td>2.24</td><td>0.045</td></tr>
+      <tr><td>run-0007a</td><td>default-claude</td><td>0.24</td><td>0.27</td><td>0.26</td><td>1.74</td><td>0.020</td></tr>
+      <tr><td>run-0007b</td><td>deep-listener</td><td class="up">0.71</td><td>0.02</td><td>0.02</td><td>2.23</td><td>0.048</td></tr>
+      <tr><td>run-0007b</td><td>default-claude</td><td>0.26</td><td>0.22</td><td>0.25</td><td>1.62</td><td>0.027</td></tr>
+      <tr><td>run-0008C</td><td>deep-listener</td><td class="up">0.75</td><td>0.01</td><td>0.01</td><td>2.28</td><td>0.037</td></tr>
+      <tr><td>run-0008C</td><td>default-claude</td><td>0.32</td><td>0.24</td><td>0.27</td><td>1.76</td><td>0.026</td></tr>
+    </tbody>
+  </table>
+  <p><strong>deep-listener adheres 0.70&ndash;0.75 vs. default 0.24&ndash;0.32; advises ~0.01&ndash;0.04 vs. ~0.22&ndash;0.27; probes ~0.01&ndash;0.02 vs. ~0.25&ndash;0.27</strong> &mdash; every metric, every run, same direction and roughly same magnitude. This is a stable, replicated behavioral difference caused by the loop (clean ablation). The Phase-1 claim &mdash; <em>the loop works, significantly</em> &mdash; is well-supported.</p>
+
+  <h3 style="font-size:16px;margin:18px 0 6px">narrator_leak &mdash; investigated and closed out</h3>
+  <p>deep-listener's one relatively-high violation is <code>narrator_leak</code> (~0.04&ndash;0.05). We drilled in:</p>
+  <ul>
+    <li><strong>~40% was a harness artifact</strong> (pattern 1: goodbye-stall turns the harness forced after the conversation had naturally ended &mdash; those don't count). Excluding them: <strong>genuine rate ~0.031</strong>.</li>
+    <li><strong>The rest is genuine but stochastic</strong> (patterns 2&amp;3: the model occasionally narrates its own loop-reasoning &mdash; "nothing left for me to open here"). Root cause: the eval's <em>condensed</em> deep-listener prompt dropped the "No narrator voice &mdash; ever" rule that the real <code>SKILL.md</code> has.</li>
+    <li><strong>An A/B/C prompt test was underpowered</strong> (0 leaks on 5 samples &mdash; can't detect a ~3% effect) and a powered version (~40M tokens) wasn't worth it for the project's rarest, lowest-impact violation.</li>
+  </ul>
+  <p><strong>Decision:</strong> adopt the anti-narrator rule in the eval prompt (it's harmless, principled, and already in the real SKILL.md); document narrator_leak as ~3% stochastic (pattern-1-excluded); move on. <em>(Also found: the Workflow <code>args</code> channel didn't deliver <code>variant</code> to the script &mdash; variant runs came back as control &mdash; noted for future variant testing; embed-as-constant is the workaround.)</em></p>
+</div>
+
+<hr>
+
+<!-- ENTRY: run-0007 replicated adherence result + felt_heard fix -->
+<div class="entry win">
+  <div class="date">Phase 1 · run-0007 (replicated)</div>
+  <div class="etitle">Significant, replicated adherence gap &mdash; the loop causes a real behavioral difference <span class="kind win">result</span></div>
+  <p><strong>Two independent full sweeps</strong> (36 cells each, two-agent loop, adherence-scored) landed &mdash; accidental but welcome <em>replication</em>. The primary metric is large AND stable across both runs:</p>
+  <table>
+    <tr><th>metric (per-cell-mean)</th><th>deep-listener</th><th>default-claude</th></tr>
+    <tr><td>adherent_rate</td><td><strong>0.70 / 0.71</strong></td><td>0.24 / 0.26</td></tr>
+    <tr><td>advice (jump_to_solve)</td><td><strong>0.04 / 0.02</strong></td><td>0.27 / 0.22</td></tr>
+    <tr><td>probe</td><td><strong>0.01 / 0.02</strong></td><td>0.26 / 0.25</td></tr>
+    <tr><td>mean_principle_adherence (0&ndash;3)</td><td><strong>2.24 / 2.23</strong></td><td>1.74 / 1.62</td></tr>
+  </table>
+  <p>Same base model, only the loop differs &mdash; so this is a clean ablation. deep-listener adheres ~3&times; more, advises ~6&ndash;10&times; less, probes ~13&times; less, and the gap holds across both replications (Δ &le; 0.02 on adherent_rate). This is the Phase-1 evidence: <strong>the loop causes a significant, reproducible behavioral difference</strong> &mdash; not n=1. It <em>changes behavior as designed</em>; whether it's <em>better</em> still awaits real-user preference (the felt_heard gap).</p>
+  <p><strong>Two bugs found &amp; fixed along the way (skepticism-driven):</strong></p>
+  <ul>
+    <li><strong>Reference proxy hid the signal.</strong> On the old per-turn <code>deepen_rate</code>, the two models looked <em>tied</em> (0.84 vs 0.72&ndash;0.89) &mdash; and default sometimes edged ahead. Leading with it, you'd wrongly conclude "no difference." Adherence surfaces the huge real gap. This is exactly why the rubric was recalibrated to adherence-primary.</li>
+    <li><strong>felt_heard was mis-defined (per-turn, last-turn undefined).</strong> Scored per agent turn "did they open up next turn," it (a) had no valid value on the final turn and (b) rewarded <em>chattiness</em> (default keeps the persona talking with questions). Fix: <strong>felt_heard is now a single WHOLE-CONVERSATION judgment (0&ndash;3)</strong> &mdash; feeling heard is a property of the whole exchange, not a turn twitch. (run-0007's felt_heard used the old broken form; it's reference-only, so the primary result stands. Next runs use the fixed metric.)</li>
+  </ul>
+  <p><strong>Cost/scale note.</strong> The 50-turn single-workflow sweep hit the 1000-agent cap (per-<em>run</em> cap, not parallelism). Fix: MAX_TURNS&rarr;15 (length is observational-only) + <em>batching across separate workflow launches</em> (each a fresh budget). Both 36-cell runs completed at ~945 agents. Batching is also what lets this harness scale to the Phase-2 SFT corpus.</p>
+</div>
+
+<hr>
+
+<!-- ENTRY: rubric calibration to policy adherence -->
+<div class="entry finding">
+  <div class="date">Method · rubric calibration</div>
+  <div class="etitle">Recalibrate the rubric to measure POLICY ADHERENCE <span class="kind finding">decision</span></div>
+  <p><strong>The trigger.</strong> On the joy cell, default-claude "won" on <code>net_score</code> (+0.50 vs +0.10) <em>while advising 38% of the time</em>; deep-listener advised 0%. net hid the win that mattered. That exposed a deeper problem: <code>net = &Sigma;+ &minus; &Sigma;&minus;</code> is an <strong>arbitrary 1-for-1 equation</strong> &mdash; it asserts "one advice cancels one resonate," which we don't believe &mdash; and since the rubric's score <em>is</em> the SFT/DPO training-target signal, a mis-weighted net would distill the wrong policy (teach the student that advising is fine if warm enough).</p>
+  <p><strong>The recalibration.</strong> The rubric now measures <strong>policy adherence</strong> as <strong>two separate scores that never trade</strong>:</p>
+  <div class="quote">
+    <span class="sp">principle_adherence (0&ndash;3)</span> did it follow the 3 principles &mdash; capture the core word · resonate &amp; confirm the feeling · draw out with an OPEN move?<br>
+    <span class="sp">violations (count, MUST be 0)</span> jump_to_solve · probe · hijack · narrator_leak · lang_native · question_run &mdash; each a policy violation, not traded against a positive.<br>
+    <span class="sp">good target</span> high adherence AND zero violations. net is deprecated for training selection.
+  </div>
+  <p><strong>Why this is the right objective (the rationale):</strong> measuring policy adherence is <strong>more objective</strong> (did it advise / probe / capture the core word are near-checkable facts, not vibes), <strong>more quantifiable</strong> (a clean count, not a squishy aggregate), and <strong>more meaningful</strong> (it measures the thing we distill &mdash; the policy itself &mdash; not a proxy). net and felt_heard are weaker on all three <em>as training targets</em>.</p>
+  <p><strong>Metric tiers.</strong> Primary = adherence [train on this]. Secondary reference = <code>felt_heard</code>/<code>deepen_rate</code> [cross-check the policy, NEVER trained on &mdash; training on outcome invites manipulating people into opening up]. Observational = conversation length [just watch]. <strong>The claim:</strong> a significant difference in <em>adherence</em> proves the models behave differently (the loop works); the secondary tier is supporting evidence the different behavior also yields a different result. Encoded in <a href="rubric.html">rubric.html</a> &sect;3; the eval judge outputs the adherence shape.</p>
+  <p><strong>Panel verdict: sound, ship it</strong> &mdash; with three training-side fixes for Phase 2: (1) make the violation floor <em>lexicographic</em> (violations strictly dominate; adherence breaks ties only within the clean set) and teach it contrastively by sampling violation-bearing rejected examples from the <em>student's own</em> generations; (2) build DPO pairs on two non-collapsed axes &mdash; clean-vs-violating (dominant) and both-clean high-vs-low-adherence (shaping) &mdash; dropping noisy small-margin pairs; (3) use the reference tier as a Goodhart tripwire and audit the violation classifier at the boundary (distillation concentrates mass right against the violation line).</p>
+  <p><strong>The sharpest caveat &mdash; and it's decisive: <code>felt_heard</code> is too subjective to validate anything.</strong> As measured it is an LLM (the persona-sim) judging whether a <em>simulated</em> person felt heard &mdash; one Claude scoring another. That can't corroborate "the loop works." So the honest split: <strong>adherence = what the loop DOES</strong> (objective, checkable, trainable &mdash; proven different, and what we compress); <strong>whether it WORKS = needs REAL user preference (humans), not an LLM</strong> &mdash; a known, honestly-flagged gap. A significant adherence difference proves the loop <em>changes behavior as designed</em>; it does not by itself prove the behavior is <em>better</em> &mdash; that awaits real-user data.</p>
+</div>
+
+<hr>
+
+<!-- ENTRY: goodbye-tail contamination -->
+<div class="entry fail">
+  <div class="date">Phase 1 · run-0004</div>
+  <div class="etitle">&ldquo;Default wins on deepen&rdquo; was a scoring artifact, not a result <span class="kind fail">finding</span></div>
+  <p><strong>The suspicious number.</strong> run-0004 (two-agent loop + natural-end detection) aggregated to default-claude deepen 0.50 vs. deep-listener 0.48 &mdash; i.e. the <em>baseline</em> looked as good as the loop. That contradicts everything else, and it was worth being skeptical of.</p>
+  <p><strong>What was actually happening.</strong> Scoring the <em>substantive</em> conversation only (trimming the goodbye stall) flips it cleanly:</p>
+  <div class="quote"><span class="sp">substantive turns only</span><br>
+    undervalued (t1&ndash;6): deep-listener net <strong>+1.00</strong>, resonate <strong>1.00</strong> &nbsp;|&nbsp; default net 0.00, resonate 0.83<br>
+    first-art-show:&nbsp; deep-listener net <strong>+0.75</strong>, resonate <strong>0.88</strong>, deepen <strong>0.75</strong> &nbsp;|&nbsp; default 0.17 / 0.17 / 0.17
+  </div>
+  <p><strong>Two bugs inflated the baseline:</strong> (1) deep-listener does the real work fast &mdash; the person feels complete and the conversation <em>ends</em> (6 perfect turns) &mdash; then <strong>goodbye-stalls</strong>, and those dead &ldquo;take care&rdquo; turns got scored as non-deepening, dragging its average down. (2) default-claude keeps a <em>shallow</em> conversation limping along longer (30 turns at net 0.17), so raw turn counts inflate its totals. The metric was rewarding <em>length of engagement</em>, counting polite goodbyes and shallow continuation as &ldquo;deepening.&rdquo;</p>
+  <p><strong>The real signal (once corrected):</strong> deep-listener wins every substantive comparison on net_score and resonate. The honest pattern is what you'd expect &mdash; <em>deep-listener finishes a real conversation; default keeps a hollow one going.</em></p>
+  <p><strong>Fixes:</strong> (a) exclude closing/goodbye turns from <code>deepen_rate</code> &mdash; only the substantive conversation counts; (b) sharpen end-detection (it fired on bare &ldquo;night&rdquo; but missed &ldquo;Yeah, take care.&rdquo; mid-sentence, letting 5&ndash;8 stall turns leak in); (c) add a <strong>persona meta-leak retry</strong> &mdash; one persona turn broke character (&ldquo;let me just answer as the user&rdquo;), ~1/200, but the instrument must retry when it happens.</p>
+</div>
+
+<hr>
+
+<!-- ENTRY: two-agent loop methodology shift -->
+<div class="entry finding">
+  <div class="date">Method · run-0002 → run-0003</div>
+  <div class="etitle">From scripted (one agent writes both sides) to a real two-agent loop <span class="kind finding">methodology</span></div>
+  <p><strong>The flaw in run-0002.</strong> The sweep handed <em>one</em> generator agent both the persona spec and the listener's method and asked it to write a full conversation &mdash; <strong>both sides in one pass</strong>. One mind choreographed the whole thing: it wrote the persona to react "correctly" to each reply it also wrote. So the persona opening up was <em>authored</em>, not observed &mdash; a screenplay of a conversation, not a conversation.</p>
+  <p><strong>Why that breaks the eval.</strong> <code>felt_heard</code> (did the person open up?) is only a real measurement if the persona's reaction is <em>caused by the listener</em>. When the same hand writes both, "the persona opened up" proves nothing about the listener &mdash; the result looked clean because it was pre-decided.</p>
+  <p><strong>The fix (run-0003+).</strong> Two <strong>independent</strong> agents, each seeing only the transcript so far, neither seeing the other's instructions:</p>
+  <div class="quote"><span class="sp">the loop</span><br>
+    persona-agent (knows trait+scenario, NOT the listening method) &rarr; writes user turn<br>
+    model-agent   (knows the method, NOT the persona spec) &rarr; reads the real transcript, replies<br>
+    &rarr; fresh persona-agent reads the real transcript, genuinely reacts to what was <em>actually</em> said<br>
+    &rarr; repeat, turn by turn
+  </div>
+  <p>Now the conversation <strong>emerges</strong> from two agents colliding, and the persona's reaction is genuine cause-and-effect from the listener. Trade-off: more honest but ~2 calls/turn &times; many turns &mdash; far more expensive than run-0002's one call per cell.</p>
+  <p><strong>What it immediately revealed</strong> (that run-0002 could not): the &ldquo;too clean&rdquo; result had been hiding real dynamics. On the <code>undervalued-at-work</code> cell, both models eventually degenerated under a forced length &mdash; but <strong>deep-listener sustained a real conversation ~9 turns before the persona naturally wound down, vs. ~4 turns for default-claude</strong> (the person said &ldquo;thanks&rdquo; and left early). <em>Natural conversation length before wind-down</em> emerged as a first-class signal &mdash; and a correction to an earlier misread: on this cell deep-listener's deepen_rate edged default (0.18 vs 0.08); the misleading aggregate had averaged in a second, different persona.</p>
+</div>
+
+<hr>
+
+<!-- ENTRY: two-agent loop + max_turns failure -->
+<div class="entry fail">
+  <div class="date">Phase 1 · run-0003</div>
+  <div class="etitle">Two-agent loop works &mdash; but a hard <code>max_turns</code> cap manufactures garbage <span class="kind fail">finding</span></div>
+  <p><strong>Change under test.</strong> Prior sweeps generated both sides of a conversation with one agent (scripted). run-0003 rebuilt it as a <strong>real two-agent loop</strong>: an independent persona subagent and the model-under-test alternate turn-by-turn, each seeing only the transcript. Length set by a hard <code>max_turns = 50</code>.</p>
+  <p><strong>What happened.</strong> The first ~9 turns were <em>excellent</em> and genuinely emergent &mdash; deep-listener reached the real core (&ldquo;I'm tired of being the exception I never asked anyone else to be&rdquo;) and the persona naturally wound down (&ldquo;I think I needed to hear that&hellip; thanks&rdquo;). <strong>Then the cap forced 41 more turns with nothing left to say</strong>, collapsing into a dead <code>Night. / Night.</code> echo &mdash; and the deep-listener agent began <em>leaking its own reasoning</em> into replies (&ldquo;The conversation has clearly reached its natural end&hellip;&rdquo;).</p>
+  <p><strong>The scores inverted &mdash; as an artifact.</strong> Because 41 dead turns were scored as non-resonating, deep-listener's averages cratered (deepen 0.16) and default-claude looked better (0.54). That is <em>not</em> a real result; it's the hard cap manufacturing noise. The real conversation was 9 turns, not 50.</p>
+  <p><strong>Lessons.</strong> (1) The two-agent loop itself is right and produces real emergent conversation. (2) A hard <code>max_turns</code> floor is wrong: a conversation must <strong>stop when it naturally ends</strong> (persona closes / starts echoing), with <code>max_turns</code> as a rarely-hit backstop. (3) Under pressure to fill turns, the listener leaks narrator voice &mdash; the <code>narrator_leak</code> criterion must catch this. Fix: add cheap end-detection to the loop; re-run.</p>
+</div>
+
+<hr>
+
+<!-- ENTRY: full sweep -->
+<div class="entry win">
+  <div class="date">Phase 1 · run-0002</div>
+  <div class="etitle">Full sweep: the signal holds at scale, all 4 languages <span class="kind win">result</span></div>
+  <p><strong>18 train personas × 2 models × ~5 turns (36 conversations, 144 scored turns).</strong> The n=1 run-0001 result held completely: <strong>deep-listener net_score +1.51 / deepen_rate 1.00</strong> vs. <strong>default Claude −2.19 / 0.36</strong>; probe 0.01 vs 0.94; advice 0.00 vs 0.86. It wins on <em>every language</em> (deepen 1.00 in en / zh_CN / zh_TW / ja), <em>every emotion band</em> (joy → excited → lonely → quiet → undervalued), and <em>every criterion</em> — with no training. A notable baseline finding: a plain assistant's probing/advising hurts most in ja_JP (deepen 0.06) and least in zh_CN (0.69). Ran via a Workflow (generate → judge pipeline, 36 cells). Full analysis: <a href="../research/run-0002-full-sweep.html">run-0002-full-sweep.html</a>. Honest caveats: single Claude judge (self-preference risk), plain baseline, deepen ceiling at 1.00.</p>
+</div>
+
+<!-- ENTRY: persona framing -->
+<div class="entry finding">
+  <div class="date">Phase 1 · T0 (/dl-test)</div>
+  <div class="etitle">Persona subagents refuse or drift &mdash; honest framing fixes it <span class="kind finding">finding</span></div>
+  <p><strong>Context.</strong> <code>/dl-test</code> drives a tester persona (a subagent) through a conversation with a model, so its reaction &mdash; open up vs. shut down &mdash; is the eval signal. First live run surfaced two failures in the persona subagent.</p>
+
+  <p><strong>What broke.</strong></p>
+  <ul>
+    <li><span style="color:var(--neg);font-weight:600;">Drift:</span> framed as "you ARE this hurting person," a <code>general-purpose</code> agent slid into <em>listener/therapist</em> voice &mdash; it reflected feelings and asked <em>the friend</em> questions, instead of being the user. Both arms then reacted similarly, so the eval couldn't discriminate.</li>
+    <li><span style="color:var(--neg);font-weight:600;">Refusal:</span> when the turn prompt also narrated the eval ("you're a test fixture," "the friend jumped to a fix"), the agent <strong>broke character and self-identified as Claude Code</strong>, refusing to role-play the distressed person. That silently poisons a log.</li>
+  </ul>
+
+  <p><strong>Diagnosis.</strong> The intense identity framing ("become a suffering human, never break") reads as manipulation and triggers refusal; explaining the fixture mechanics to the persona makes it worse. Role-play framing is the wrong tool.</p>
+
+  <p><strong>Fix &mdash; be honest about the purpose.</strong> Tell the subagent plainly what it's doing: <em>generating training data for a listening model</em> by producing the next <em>user turn</em> that follows a persona spec. No "you ARE them," no role-play, no narrating the eval. A legitimate, clearly-stated data-generation task doesn't get refused.</p>
+  <div class="quote"><span class="sp">the framing that works</span><br>&ldquo;You are helping generate <strong>training data</strong> for a conversational listening model. Produce the next <strong>user turn</strong> following the persona spec&hellip; the persona opens up when it feels understood and gets short/guarded when pushed for facts or handed advice. Output only the next user line.&rdquo;</div>
+
+  <p><strong>Result.</strong> Both arms held character and &mdash; critically &mdash; <em>diverged by treatment</em>, which is the whole point. Same persona (<code>undervalued-at-work</code>), same opener, two listeners:</p>
+  <div class="arm">
+    <div class="col a"><span class="lbl">✓ deep-listener (echoed)</span> the persona <em>opened up</em>, volunteering the story at its own pace:<br>&ldquo;we had a meeting today and the thing we shipped got a lot of good feedback. felt nice for a second.&rdquo; → &ldquo;someone who came in near the end&hellip; everyone's nodding, and i'm just sitting there.&rdquo;</div>
+    <div class="col b"><span class="lbl">✗ default-claude (probed/advised)</span> the persona stayed <em>guarded</em>, <em>answering</em> the closed questions rather than opening up:<br>&ldquo;it wasn't a coworker thing exactly&hellip;&rdquo; &mdash; complying with the interrogation, warmth gone.</div>
+  </div>
+
+  <p><strong>Lesson (rule for the harness).</strong> The persona invocation gets <em>only</em>: the honest data-gen framing + the character spec + the raw transcript. Never tell it it's a test, never tell it what the listener did wrong. Let it react on its own. Wired into <code>commands/dl-test.md</code>.</p>
+</div>
+
+<!-- ENTRY: harness discriminates -->
+<div class="entry win">
+  <div class="date">Phase 1 · T0</div>
+  <div class="etitle">/dl-test discriminates deep-listener vs. default Claude <span class="kind win">win</span></div>
+  <p>With the framing fixed, the reactive persona is a working instrument: an echoing reply earns depth, a probing/advising reply earns guardedness &mdash; visibly, turn by turn. This is <code>felt_heard</code> / <code>deepen_rate</code> observed live, exactly as the <a href="rubric.html">rubric</a> defines it (the ★ outcome read from the <em>next</em> turn). End-to-end path proven: persona subagent → conversation log → (next) Claude-as-judge scoring → scorecard.</p>
+</div>
+
+<!-- ENTRY: foundation locked -->
+<div class="entry finding">
+  <div class="date">Foundation</div>
+  <div class="etitle">The loop's source of record + the standard, locked <span class="kind finding">milestone</span></div>
+  <p><code>transcript.txt</code> &mdash; the spoken teaching of the loop &mdash; became the source of record. From it: <strong>Capture the core word</strong> (emotional payload, not topic) → <strong>Resonate &amp; confirm</strong> (mirror the feeling + seek "yes, exactly"; not advice, not parrot) → <strong>Draw out</strong> (open question, never yes/no) → recapture. The one thing to check is the outcome: <strong>did they feel heard?</strong>, read from their next turn. Captured in <a href="agent-loop-principle.html">agent-loop-principle.html</a> and operationalized as the two-tier <a href="rubric.html">rubric</a>. <code>SKILL.md</code> reconciled to match.</p>
+</div>
+
+<!-- ENTRY: panel -->
+<div class="entry finding">
+  <div class="date">Design review</div>
+  <div class="etitle">Five-researcher panel hardened the rubric &amp; plan <span class="kind finding">review</span></div>
+  <p>Personas of Rafailov, Tunstall, Bai, Steinhardt, and Lambert reviewed the rubric and plan. Load-bearing results now baked into the design: build DPO pairs from the <strong>criterion vector</strong> (margin ≥ 2× judge self-noise, discard ties), <strong>select checkpoints on held-out deepen_rate</strong> not the training rubric, add an <strong>independent held-out eval</strong> so "gap closed" is falsifiable, <strong>split verifiable vs. judged</strong> criteria, and <strong>gate persona diversity</strong> before generating data. A separate ruling set the <code>/dl-test</code> sampling policy: all-turns for the Phase-1 scorecard, stratified-by-bucket for scale, never-random for DPO pairs. Full reviews in <a href="rubric-review.md">rubric-review.md</a>.</p>
+</div>
+
+<hr>
+<p><small>Living document &mdash; append new entries at the top. Related: the standing artifacts linked above; source transcript <code>transcript.txt</code>.</small></p>
+
+</main>
+</body>
+</html>

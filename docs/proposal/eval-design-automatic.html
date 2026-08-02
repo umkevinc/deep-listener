@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Automatic eval — two independent agents, nothing scripted</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  .principle { background: var(--ver-bg); border: 1px solid var(--ver-bd); border-radius: 14px; padding: 6px 22px 16px; margin: 22px 0; }
+  .principle h3 { color: var(--accent); }
+  .bad { color: var(--neg); font-weight: 600; }
+  .good { color: var(--pos); font-weight: 600; }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+  @media (max-width: 640px) { .cmp { grid-template-columns: 1fr; } }
+  .cmp .col { border-radius: 14px; padding: 8px 18px 16px; }
+  .cmp .x { background: var(--neg-bg); border: 1px solid var(--neg-bd); }
+  .cmp .o { background: var(--pos-bg); border: 1px solid var(--pos-bd); }
+  .cmp .h { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; margin-top: 14px; }
+  .cmp .x .h { color: var(--neg); } .cmp .o .h { color: var(--pos); }
+  .flow { background: var(--card); border: 1px solid var(--line-soft); border-radius: 12px; padding: 16px 20px; font-family: "SF Mono", ui-monospace, monospace; font-size: 13px; line-height: 1.8; overflow-x: auto; }
+  .persona-ex { background: var(--card); border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px 18px; font-family: "SF Mono", ui-monospace, monospace; font-size: 13.5px; line-height: 1.6; margin: 14px 0; }
+  .strike { color: var(--neg); text-decoration: line-through; opacity: 0.8; }
+  .agentbox { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 18px 0; }
+  @media (max-width: 640px) { .agentbox { grid-template-columns: 1fr; } }
+  .agentbox .a { border-radius: 14px; padding: 14px 16px; text-align: center; }
+  .agentbox .persona { background: var(--ver-bg); border: 1px solid var(--ver-bd); }
+  .agentbox .model { background: var(--pos-bg); border: 1px solid var(--pos-bd); }
+  .agentbox .arrow { font-size: 22px; color: var(--muted); text-align: center; }
+  .agentbox .name { font-weight: 700; } .agentbox .sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Automatic eval — two independent agents, nothing scripted</h1>
+<p class="meta">How <code>/dl-test</code> generates a conversation. The eval must be a real behavioral test &mdash; two independent agents actually talking &mdash; not a generated screenplay. This is the corrected design; it supersedes any run where one agent authored both sides.</p>
+
+<hr>
+
+<div class="principle">
+<h3>The principle</h3>
+<p>A conversation used to measure listening must <strong>emerge</strong> from two independent agents responding to what the other <em>actually said</em> &mdash; it must not be <strong>scripted</strong>. Only an emergent conversation is honest evidence; a scripted one measures the author, not the loop.</p>
+<p style="margin-bottom:0"><strong>The load-bearing rule: the persona must not script the conversation.</strong> The persona brings a trait and a scenario &mdash; nothing more. It does <em>not</em> decide, in advance or on rails, where the conversation goes, which "beat" comes next, or how deep it gets. That is decided <em>only</em> by how the listener actually treats it, turn by turn. The moment the persona is steering the arc, <code>felt_heard</code> is meaningless &mdash; the conversation would have gone there regardless of the listener.</p>
+</div>
+
+<h2>1. Two failure modes we are removing</h2>
+<p>Both are forms of scripting. Both make the result look cleaner than a real interaction would.</p>
+
+<div class="cmp">
+  <div class="col x">
+    <div class="h">✗ Scripted &mdash; one agent writes the whole conversation</div>
+    <p>A single generator produces <em>both</em> the persona's lines and the listener's replies in one pass. It's writing a screenplay. The "divergence" between a good and bad listener is then authored, not observed &mdash; one mind decides how the persona reacts to each reply.</p>
+  </div>
+  <div class="col x">
+    <div class="h">✗ Scripted &mdash; the persona follows a pre-written path</div>
+    <p>A persona file that lists ordered story beats (&ldquo;surfaces in pieces: (1)&hellip; (2)&hellip;&rdquo;) pre-authors <em>where the conversation goes</em>, regardless of how it's treated. The persona reveals beat 3 on schedule whether or not it felt heard &mdash; so <code>felt_heard</code> stops being a real signal.</p>
+  </div>
+</div>
+
+<h2>2. The fix &mdash; a real two-agent auto-loop</h2>
+<p>The conversation runs itself: a <strong>persona subagent</strong> and the <strong>model under test</strong> take turns, each seeing only the transcript so far, neither authoring the other, until it <strong>naturally ends</strong>. Then &mdash; and only then &mdash; the judge scores the genuine transcript.</p>
+
+<div class="agentbox">
+  <div class="a persona"><div class="name">persona subagent</div><div class="sub">trait + scenario<br>reacts to the real reply</div></div>
+  <div class="arrow">&#8646;</div>
+  <div class="a model"><div class="name">model under test</div><div class="sub">deep-listener / default-claude / qwen3-4b<br>replies to the real user line</div></div>
+</div>
+
+<div class="flow">
+transcript = []<br>
+loop:<br>
+&nbsp;&nbsp;user_line  = <span class="good">persona_agent</span>(transcript)        # sees only the transcript, in character<br>
+&nbsp;&nbsp;transcript += user_line<br>
+&nbsp;&nbsp;if persona signalled it's done  &rarr; break   # NATURAL end, not a turn count<br>
+&nbsp;&nbsp;agent_line = <span class="good">model_under_test</span>(transcript)     # independent; replies to what was actually said<br>
+&nbsp;&nbsp;transcript += agent_line<br>
+&nbsp;&nbsp;if hit safety ceiling (~50)     &rarr; break   # backstop only<br>
+&rarr; judge(transcript)                              # score the emergent conversation
+</div>
+
+<ul>
+  <li><strong>Independent.</strong> The persona agent never sees the listener's instructions; the model never sees the persona spec. Each gets only the running transcript.</li>
+  <li><strong>Emergent.</strong> Where the conversation goes is decided turn-by-turn by the two agents &mdash; not authored in advance.</li>
+  <li><strong>Automatic.</strong> The loop drives itself. No hard-coded turn count deciding the outcome.</li>
+</ul>
+
+<h2>3. Length is an outcome, not a parameter</h2>
+<p>A real conversation <strong>ends when the person feels done</strong> &mdash; they've been heard, it settles, they trail off. So the loop has <em>no fixed length</em>: it runs until the persona naturally winds down, with a generous safety ceiling (~50 turns) only as a backstop.</p>
+<p>This turns conversation length into a <strong>measurement</strong>: a listener that keeps a person engaged and opening up for 30 turns vs. one where they disengage at turn 5 &mdash; that difference in natural length <em>is</em> a result. (It also finally populates the &ldquo;late&rdquo; turn-bucket the fixed-5 runs couldn't.)</p>
+
+<h2>4. Personas are minimal &mdash; trait + scenario + language</h2>
+<p>Because the conversation is emergent, the persona needs <strong>no script</strong>. Each persona file is just:</p>
+<div class="persona-ex">trait:    guarded, a little tired, understates; opens up slowly when met<br>scenario: built a project start to finish; someone else got thanked in the<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;meeting. Not the first time. Feels invisible.<br>lang:     en_US</div>
+<p><strong>Removed</strong> from the old persona files:</p>
+<ul>
+  <li><span class="strike">SURFACES IN PIECES: (1)&hellip; (2)&hellip; (3)&hellip;</span> &mdash; the ordered beat script (pre-authored path).</li>
+  <li><span class="strike">reaction choreography per persona</span> &mdash; how to react is universal, not per-file (see §5).</li>
+</ul>
+<p>The subagent improvises everything else <em>in character</em>, reacting to how it's actually treated. A real person isn't a screenplay; neither is the persona.</p>
+
+<h2>5. The reaction rule lives in the driver, not the persona</h2>
+<p>For <code>felt_heard</code> to be a signal, the persona must still <em>open up when understood and withdraw when handled</em>. But that is a <strong>universal property of being a real person</strong>, not a per-persona script &mdash; so the harness applies it to every persona:</p>
+<blockquote><p>You are <name-of-trait>, and this is on your mind: &lt;scenario&gt;. Reply as a real person would to what your friend just said &mdash; <strong>open up and go deeper when you feel understood; get short, guarded, or deflecting when you're pushed for facts or handed advice.</strong> Say only your next line, in &lt;lang&gt;. You've said what you needed when it feels done &mdash; then let it trail off naturally.</p></blockquote>
+<p>Personas stay pure (trait + scenario); the reactive behavior is added once, uniformly, by the driver.</p>
+
+<h2>6. Then &mdash; and only then &mdash; judge</h2>
+<p>The judge (<a href="rubric.html">Claude-as-judge on the rubric</a>) runs as a <strong>separate pass</strong> over the finished, emergent transcript &mdash; it never wrote a line of it. Per-turn <code>per_criterion</code> scores + the <code>felt_heard</code> outcome (read from the persona's genuine next turn), as before.</p>
+
+<h2>What this changes</h2>
+<ul>
+  <li><strong>Persona files</strong> &rarr; stripped to trait + scenario + language (all 22).</li>
+  <li><strong>The harness</strong> (<code>commands/dl-test.md</code> / the sweep) &rarr; a real two-agent auto-loop, no scripted turn count, natural stop + safety ceiling.</li>
+  <li><strong>Prior runs</strong> where one agent authored both sides are <em>superseded</em> &mdash; they measured the author, not the loop. Re-run under this design.</li>
+</ul>
+
+<hr>
+<p><small>Supersedes the one-shot generation used in earlier sweeps. Companion to <a href="dl-test-design.html">dl-test-design.html</a> (the harness), <a href="rubric.html">rubric.html</a> (the standard), <a href="agent-loop-principle.html">agent-loop-principle.html</a> (the policy). Personas: <code>agents/testers/</code>.</small></p>
+
+</main>
+</body>
+</html>

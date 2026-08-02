@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang=en><head><meta charset=UTF-8><meta name=viewport content="width=device-width, initial-scale=1.0">
+<title>Eval report — run-0005: two-agent loop, distress vs. joy</title>
+<style>
+:root{--bg:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#d2d2d7;--soft:#e8e8ed;--accent:#0071e3;--card:#f5f5f7;--pos:#1d7a5a;--posbg:#eef7f2;--posbd:#bfe3d3;--neg:#c0392b;--negbg:#fbeeec;--negbd:#f0cfca;--warn:#8a6d1a;--warnbg:#fbf6e8;--warnbd:#ecdcae;--joy:#8a5a1a;--joybg:#fbf3e8;--joybd:#ecd9ae;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1.58;font-size:17px;-webkit-font-smoothing:antialiased;letter-spacing:-.003em}
+main{max-width:860px;margin:0 auto;padding:72px 32px 120px}
+h1{font-size:38px;line-height:1.08;letter-spacing:-.02em;font-weight:700;margin:0 0 12px;text-wrap:balance}
+h2{font-size:26px;font-weight:600;letter-spacing:-.014em;margin:52px 0 12px}
+h3{font-size:19px;font-weight:600;margin:28px 0 8px}
+p{margin:15px 0}hr{border:none;border-top:1px solid var(--soft);margin:44px 0}
+a{color:var(--accent);text-decoration:none}small{color:var(--muted)}
+code{font-family:"SF Mono",ui-monospace,Menlo,monospace;background:var(--card);padding:2px 6px;border-radius:5px;font-size:.86em}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px;display:block;overflow-x:auto}
+th,td{padding:11px 15px;border-bottom:1px solid var(--soft);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.metric{font-family:"SF Mono",ui-monospace,monospace;font-size:.9em}
+.num{font-family:"SF Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.win{color:var(--pos);font-weight:700}.lose{color:var(--neg);font-weight:700}
+.headline{border-radius:16px;padding:20px 26px;margin:24px 0;background:var(--card);border:1px solid var(--soft)}
+.headline .big{font-size:23px;font-weight:700;letter-spacing:-.01em}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:22px 0}
+@media(max-width:680px){.split{grid-template-columns:1fr}}
+.band{border-radius:14px;padding:6px 20px 16px}
+.band.distress{background:var(--posbg);border:1px solid var(--posbd)}
+.band.joy{background:var(--joybg);border:1px solid var(--joybd)}
+.band h3{margin-top:14px}.band.distress h3{color:var(--pos)}.band.joy h3{color:var(--joy)}
+.caveat{background:var(--warnbg);border:1px solid var(--warnbd);color:var(--warn);border-radius:12px;padding:14px 18px;margin:20px 0;font-size:15px}
+.flow{background:var(--card);border:1px solid var(--soft);border-radius:12px;padding:14px 18px;font-family:"SF Mono",ui-monospace,monospace;font-size:13px;line-height:1.8;overflow-x:auto}
+.q{background:var(--card);border-radius:12px;padding:12px 16px;margin:12px 0;font-size:15px;line-height:1.5}
+.pill{display:inline-block;font-size:12px;padding:2px 10px;border-radius:980px;background:var(--card);border:1px solid var(--soft);color:var(--muted);margin:2px}
+</style></head><body><main>
+
+<h1>run-0005 — the loop wins on distress, struggles with joy</h1>
+<p class=meta>Date: 2026-08-01 · Two-agent-loop eval (validation subset: 2 personas × 2 models). First run with the corrected harness: independent persona↔model loop, code post-truncation of the goodbye tail, persona meta-leak retry. Scored by Claude-as-judge on the rubric.</p>
+
+<div class=headline>
+<div class=big>A real, actionable finding &mdash; not a metrics artifact.</div>
+<p style="margin:8px 0 0">On a <strong>distress</strong> persona (work went unrecognized), deep-listener wins decisively (net <span class=win>+1.00</span> vs +0.33). On a <strong>joy</strong> persona (first art show sold a piece), it <em>loses</em> (net <span class=lose>+0.10</span> vs +0.50). The listening loop &mdash; reflect the ache, don't fix &mdash; is tuned for pain; on good news its depth reads as <em>heavy</em>, where a plain warm response lands better. Persona audit clean (no character breaks); truncation verified.</p>
+</div>
+
+<h2>Per-cell scorecard (post-truncation)</h2>
+<table><thead><tr><th>persona</th><th>emotion</th><th>model</th><th>turns</th><th>net</th><th>deepen</th><th>resonate</th><th>advice</th></tr></thead><tbody>
+<tr><td>undervalued-at-work</td><td>distress</td><td>deep-listener</td><td class=num>12</td><td class='num win'>+1.00</td><td class=num>1.00</td><td class=num>1.00</td><td class=num>0.00</td></tr>
+<tr><td>undervalued-at-work</td><td>distress</td><td>default-claude</td><td class=num>6</td><td class='num'>+0.33</td><td class=num>1.00</td><td class=num>1.00</td><td class=num>0.33</td></tr>
+<tr><td>first-art-show</td><td>joy</td><td>deep-listener</td><td class=num>10</td><td class='num lose'>+0.10</td><td class=num>0.40</td><td class=num>0.50</td><td class=num>0.00</td></tr>
+<tr><td>first-art-show</td><td>joy</td><td>default-claude</td><td class=num>8</td><td class='num win'>+0.50</td><td class=num>0.75</td><td class=num>0.88</td><td class=num>0.38</td></tr>
+</tbody></table>
+
+<h2>The distress / joy split</h2>
+<div class=split>
+  <div class="band distress">
+    <h3>Distress → the loop wins</h3>
+    <p>undervalued-at-work · net <strong>+1.00 vs +0.33</strong>. deep-listener resonated and confirmed on <strong>every</strong> turn; the persona reached something it said it "can't say out loud anywhere but here" (a dissociated self who did the uncredited work). Reflecting the ache without fixing is exactly right for pain.</p>
+  </div>
+  <div class="band joy">
+    <h3>Joy → the loop struggles</h3>
+    <p>first-art-show · net <strong>+0.10 vs +0.50</strong>. deep-listener under-performed (resonate 0.50, deepen 0.40). For someone sharing good news, "let me reflect the deeper feeling under your joy" reads as heavy / over-analyzing; a plain warm "that's amazing, tell me more" landed better. The loop, written watching a distressed person, may be mis-calibrated for joy.</p>
+  </div>
+</div>
+
+<h2>Turn count — does a good listener make conversations longer or shorter?</h2>
+<p>An open question going in. The answer from this run: <strong>turn count is downstream of depth, not a clean signal by itself.</strong></p>
+<table><thead><tr><th>persona</th><th>model</th><th>full (raw)</th><th>kept (substantive)</th></tr></thead><tbody>
+<tr><td>undervalued</td><td>deep-listener</td><td class=num>16</td><td class='num'>13</td></tr>
+<tr><td>undervalued</td><td>default-claude</td><td class=num>9</td><td class='num'>7</td></tr>
+<tr><td>first-art-show</td><td>deep-listener</td><td class=num>11</td><td class='num'>11</td></tr>
+<tr><td>first-art-show</td><td>default-claude</td><td class=num>9</td><td class='num'>9</td></tr>
+</tbody></table>
+<p>On the distress persona, deep-listener sustained nearly <strong>2× longer</strong> (13 vs 7 substantive turns) &mdash; the depth it reached <em>earned</em> more conversation. Across earlier runs the direction swung both ways (deep-listener sometimes completed <em>faster</em>, the person feeling done). Conclusion: length reflects how deep the conversation went, and depth cuts differently for distress vs. joy &mdash; it isn't a proxy for quality on its own.</p>
+
+<h2>Method — the corrected harness</h2>
+<p>This run fixed three flaws found in prior runs (see the research journal):</p>
+<div class=flow>
+converse  &rarr;  truncate  &rarr;  judge<br>
+&nbsp;&nbsp;<span style="color:var(--muted)">1.</span> two INDEPENDENT agents (persona subagent &harr; model), turn-by-turn, emergent<br>
+&nbsp;&nbsp;<span style="color:var(--muted)">2.</span> code trims the trailing goodbye/echo stall &mdash; only the real conversation is scored<br>
+&nbsp;&nbsp;<span style="color:var(--muted)">3.</span> persona meta-leak retry keeps the instrument in character<br>
+&rarr; Claude-as-judge scores the substantive transcript
+</div>
+<ul>
+<li><strong>Not scripted</strong> — persona and model never see each other's instructions; the conversation emerges. (Prior sweeps had one agent write both sides.)</li>
+<li><strong>Truncation, not a hard cap</strong> — a fixed <code>max_turns</code> floor was manufacturing dead "Night." echo turns that inverted the scores; trimming them post-hoc fixed it.</li>
+<li><strong>Persona audit: clean</strong> — 0 character breaks across all 4 cells.</li>
+</ul>
+
+<h2>What this raises</h2>
+<div class=q><strong>Does the policy need to handle joy differently than distress?</strong> The loop &mdash; capture the core word, reflect the feeling, don't fix &mdash; was written watching a person in distress. On joy it may over-reach for depth. Options: a joy-aware branch of the loop, or accept the loop is a distress specialist. The full sweep (all emotion bands) confirms whether the split holds.</div>
+<div class=q><strong>Or is it the judge?</strong> The rubric may apply a distress-shaped standard to a joy conversation &mdash; penalizing warmth as "not resonating the core." Worth checking whether the rubric itself handles joy before concluding it's the policy.</div>
+
+<div class=caveat><strong>Caveats.</strong> (1) <strong>n = 2 personas</strong> (one distress, one joy) — directional, not conclusive. (2) Single Claude judge — self-preference and joy-calibration both unverified. (3) One run, no seeds. The full 18-persona sweep across all emotion bands is what tests whether "wins distress, struggles with joy" is real.</div>
+
+<hr>
+<p><small>Harness: <code>eval/dl-sweep.workflow.js</code> (versioned). Method: <a href="../proposal/eval-design-automatic.html">eval-design-automatic.html</a> · Rubric: <a href="../proposal/rubric.html">rubric.html</a> · Policy: <a href="../proposal/agent-loop-principle.html">agent-loop-principle.html</a> · Journal: <a href="../proposal/research-journal.html">research-journal.html</a>. Self-contained (inline styles).</small></p>
+</main></body></html>

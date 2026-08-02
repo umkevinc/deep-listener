@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plan — prove the agent-loop learning paradigm, ship on device</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  /* Phase-2 accent (Apple indigo) for the purple-family components. */
+  :root { --p2: #5e5ce6; --p2bg: #eeeefc; --p2bd: #d5d4f7; }
+  .phase { border-radius: 14px; padding: 2px 20px 18px; margin: 22px 0; border: 1px solid var(--line-soft); }
+  .phase.one { border-color: var(--ver-bd); background: var(--ver-bg); }
+  .phase.two { border-color: var(--p2bd); background: var(--p2bg); }
+  .plabel { display: inline-block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; padding: 2px 10px; border-radius: 980px; margin-top: 16px; }
+  .plabel.one { background: var(--ver-bg); color: var(--accent); border: 1px solid var(--ver-bd); }
+  .plabel.two { background: var(--p2bg); color: var(--p2); border: 1px solid var(--p2bd); }
+  .item { border-left: 3px solid var(--ver-bd); padding: 2px 0 2px 16px; margin: 16px 0; }
+  .phase.two .item { border-left-color: var(--p2bd); }
+  .item h4.t { color: var(--text); font-size: 16px; text-transform: none; letter-spacing: 0; margin: 0 0 4px; }
+  .status { font-family: "SF Mono", ui-monospace, monospace; font-size: 12px; padding: 1px 8px; border-radius: 980px; margin-left: 8px; }
+  .st-done { background: var(--pos-bg); color: var(--pos); }
+  .st-wip { background: var(--warn-bg); color: var(--warn); }
+  .st-todo { background: var(--card); color: var(--muted); }
+  .exit { font-size: 14.5px; margin-top: 6px; }
+  .exit strong { color: var(--accent); }
+  .flow { background: var(--card); border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px 18px; font-family: "SF Mono", ui-monospace, monospace; font-size: 12.5px; line-height: 1.7; overflow-x: auto; }
+  .tl { position: relative; margin: 24px 0 8px; padding-left: 30px; }
+  .tl::before { content: ""; position: absolute; left: 9px; top: 6px; bottom: 6px; width: 2px; background: var(--line-soft); }
+  .tl .band { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; margin: 22px 0 8px -30px; padding-left: 30px; }
+  .tl .band:first-child { margin-top: 0; }
+  .tl .node { position: relative; margin: 12px 0; }
+  .tl .node::before { content: ""; position: absolute; left: -26px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); }
+  .tl .node.p2::before { border-color: var(--p2); }
+  .tl .node .h { font-weight: 600; font-size: 16px; }
+  .tl .node .h .num { font-family: "SF Mono", ui-monospace, monospace; font-size: 12px; color: var(--accent); margin-right: 8px; }
+  .tl .node.p2 .h .num { color: var(--p2); }
+  .tl .node .d { font-size: 14.5px; color: var(--muted); margin: 2px 0 0; }
+  .tl .gatept { position: relative; margin: 12px 0; padding: 8px 14px; background: var(--warn-bg); border: 1px dashed var(--warn-bd); border-radius: 12px; font-size: 14px; color: var(--warn); }
+  .tl .gatept::before { content: "\25C6"; position: absolute; left: -28px; top: 8px; color: var(--warn); font-size: 15px; }
+  .gate { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>Distill an on-device agent from a frontier model</h1>
+<p class="meta">Agent spec in &rarr; compact model out. The deep-listener loop is the first proof instance of a general spec-to-model pipeline.</p>
+
+<div class="banner"><strong>Planning mode.</strong> Phase 1 scoped and mostly built. Phase 2 (training) is committed only if Phase 1 shows the rubric discriminates. Phase 2 not started.</div>
+
+<h2>Goal — distill an on-device agent from a frontier model</h2>
+
+<blockquote><p><strong>Distill an on-device agent from a frontier model.</strong> The frontier model (Claude + the agent spec) holds the policy; the pipeline distills it down into a small model that runs on-device.</p></blockquote>
+
+<p>The goal is <strong>not</strong> the listener model itself. It is a <strong>reliable, repeatable process for distilling and compressing an explicit policy into a small model</strong> &mdash; <em>policy distillation / policy compression</em>, not response imitation and not mere weight compression. We take a behavioral policy that lives in a frontier model and fit it into a model small enough to run on-device. The deep-listener agent loop is <strong>one instance</strong>; the general form is:</p>
+
+<blockquote><p><strong>Agent spec in &rarr; compact model out.</strong> An explicit policy (the spec) becomes the input to a repeatable pipeline that produces a small model faithful to it. Any single model is a snapshot; the pipeline is the contribution.</p></blockquote>
+
+<p>The pipeline, in the design's own terms:</p>
+
+<blockquote><p>A <strong>fine-grained, bidirectional rubric</strong> derived from the spec (reward what the policy wants, penalize what it forbids) &rarr; a <strong>teacher generates conversation data</strong> &rarr; <strong>SFT</strong> a QLoRA adapter &rarr; <strong>rubric picks the best checkpoint</strong> &rarr; <strong>sample more replies at different turns</strong> &rarr; <strong>rubric decides preferences</strong> (pick best, label the rest) &rarr; <strong>DPO-tune</strong>.</p></blockquote>
+
+<p><strong>The crisp requirement:</strong> separate <strong>policy</strong> from <strong>task</strong>. The policy (how to behave &mdash; invite, don't probe) is the spec being distilled; the task (this conversation) is just the vehicle. Keep them separate and the same pipeline accepts other specs &mdash; tutoring, coaching, support &mdash; and the story generalizes to multi-policy agents and other domains.</p>
+
+<p><strong>Contribution:</strong> showing that distilling an <em>explicit policy</em> works, not just imitating a teacher's responses. That is the reusable result.</p>
+
+<p><strong>Deliverable (the proof instance):</strong> a trained <strong>Qwen3-4B</strong> running the Capture&rarr;Resonate&rarr;<strong>Invite</strong> loop on-device in an iOS app. It demonstrates the pipeline end-to-end for one spec; the pipeline is what's meant to last.</p>
+
+<p><strong>Prerequisite:</strong> the rubric must separate good listening from bad. Phase 1 tests this before any training &mdash; if it can't distinguish a plain agent, the skill, and a base small model, the policy isn't captured and there is nothing to distill.</p>
+
+<h2>The paradigm — four stages</h2>
+<p>The repeatable pipeline any agent spec flows through. General recipe on the left; how the deep-listener spec fills it in on the right.</p>
+<table>
+<thead><tr><th>#</th><th>stage (any spec)</th><th>deep-listener instance</th></tr></thead>
+<tbody>
+<tr>
+  <td>1</td>
+  <td><strong>Prototype the policy as a skill.</strong> Write the agent spec / loop as a prompt-level skill; converge its behavior.</td>
+  <td>The Capture&rarr;Resonate&rarr;Invite loop (<a href="agent-loop-principle.html">the policy</a>) in <code>SKILL.md</code> (echo-not-probe).</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td><strong>Build a rubric + persona simulation &rarr; SFT data.</strong> Turn the policy into a bidirectional rubric; simulate users with personas; generate rubric-scored conversations as the SFT set.</td>
+  <td>Positive/negative rubric; 22&rarr;~100 tester personas &times; 4 langs via <a href="dl-test-design.html"><code>/dl-test</code></a>; ~10k convos.</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td><strong>Claude-as-judge &rarr; DPO pairs.</strong> SFT the small model; sample same-turn variants from the ship checkpoint; judge scores on the rubric; best = chosen, rest = rejected &rarr; DPO.</td>
+  <td>QLoRA SFT on Qwen3-4B (4090); judge picks checkpoint; same-turn pairs; DPO.</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td><strong>Quantize &amp; deploy on device.</strong> Compress the distilled model and ship it where it runs locally.</td>
+  <td>~4-bit Qwen + ASR + TTS in an iOS app.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Separate policy from task:</strong> stage 1 is the policy (how to behave), stages 2&ndash;4 are the machinery that distills it. Swap the spec at stage 1 &mdash; tutoring, coaching, support &mdash; and stages 2&ndash;4 are unchanged. That reuse is the point; deep-listener is just the first spec through the pipeline.</p>
+
+<h2>Inspiration — AbstRaL, and how we extend it</h2>
+<p><strong>AbstRaL</strong> &mdash; <em>Augmenting LLMs' Reasoning by Reinforcing Abstract Thinking</em> (<a href="https://arxiv.org/abs/2506.07751">arXiv:2506.07751</a>) &mdash; is the inspiration. It trains small models to internalize a <em>way of thinking</em> (abstract the problem before solving) rather than memorize answers, and shows that this generalizable behavior can be <strong>taught into a small model</strong> and made robust. That is the seed of this project: a policy &mdash; not a fact set &mdash; can be distilled into a compact model.</p>
+
+<p>Where AbstRaL works on <strong>reasoning with a verifiable reward</strong> (math has a checkable answer) via <strong>RL</strong>, we carry the same idea to a domain with <strong>no ground truth</strong> &mdash; "did this person feel heard?" has no unit test &mdash; using <strong>rubric-driven DPO</strong>. The rubric + Claude-as-judge manufactures the preference signal that RL-on-math gets for free; DPO trains on those pairs offline. The extension, axis by axis:</p>
+<table>
+<thead><tr><th>axis</th><th>AbstRaL (inspiration)</th><th>this work (extension)</th></tr></thead>
+<tbody>
+<tr><td>behavior taught</td><td>abstract-then-reason</td><td>an explicit agent policy (invite, don't probe)</td></tr>
+<tr><td>reward source</td><td><strong>verifiable</strong> &mdash; the answer is checkable</td><td><strong>rubric-driven</strong> &mdash; rubric + LLM-as-judge stands in for ground truth</td></tr>
+<tr><td>training</td><td>RL on abstraction data</td><td><strong>rubric-driven DPO</strong> (judge builds the pairs; SFT warm-starts)</td></tr>
+<tr><td>what generalizes</td><td>a more robust reasoner</td><td>a repeatable <em>spec &rarr; model</em> pipeline</td></tr>
+<tr><td>target</td><td>reasoning robustness</td><td><strong>establish the paradigm</strong> (spec in &rarr; compact model out); on-device is where the deliverable lands</td></tr>
+</tbody>
+</table>
+<p>The move we borrow: teach a small model a <em>generalizable behavior</em>, not answers. The move we add: when the behavior isn't verifiable, use <strong>rubric-driven DPO</strong> &mdash; the rubric + Claude-as-judge is the reward model, DPO is the trainer &mdash; to distill an explicit agent spec into a compact on-device agent.</p>
+
+<p><strong>Panel refinement.</strong> After review by RLHF/DPO researchers (<a href="rubric-review.md">rubric-review.md</a>), one nuance sharpens the contrast: <em>half our rubric is actually verifiable.</em> Language/script, narrator-leak, and question-cadence are deterministic string checks &mdash; they go to a programmatic <strong>verifiable head</strong> (RLVR-adjacent), and only felt-meaning (resonate/echo) needs the judge. So the honest framing is <strong>"RLVR the verifiable slice, rubric-DPO the rest"</strong> &mdash; a stronger claim than "nothing here is verifiable."</p>
+
+<h2>The key questions</h2>
+<p>The plan exists to answer four, in order. Each gates the next.</p>
+<ol>
+  <li><strong>Can a reasonable rubric capture and quantify the spirit of the agent-loop design?</strong> Can "make a person feel heard" be reduced to positive/negative criteria a judge scores consistently, without losing what the loop is for? <span class="gate">&mdash; Phase 1, steps 1&ndash;2</span></li>
+  <li><strong>Does that rubric show the agent loop is different from &mdash; and better than &mdash; default-claude and base qwen3-4b?</strong> A measurable gap, not a felt one. <span class="gate">&mdash; Phase 1, steps 2&ndash;3</span></li>
+  <li><strong>Can SFT (QLoRA) actually close the gap on a 3/4B model?</strong> Whether a small model, fine-tuned on ~10k rubric-scored conversations, moves from its base qwen3-4b baseline toward the deep-listener ceiling. Only answerable by training and re-measuring. <span class="gate">&mdash; Phase 2, steps 6, 8</span></li>
+  <li><strong>Does DPO help, and how much?</strong> Whether same-turn preference pairs push net_score beyond the SFT checkpoint &mdash; and by how much, broken out by turn-bucket (expected: most lift mid-conversation). <span class="gate">&mdash; Phase 2, steps 7&ndash;8</span></li>
+</ol>
+<p>Q1&ndash;Q2 need no GPU; a "no" on either stops Phase 2. Q3&ndash;Q4 are the reason Phase 2 exists, and their honest answer is <em>unknown until measured</em> &mdash; the re-eval at step 8 settles both: SFT lift over base Qwen3-4B (Q3), DPO lift over SFT (Q4).</p>
+
+<!-- ============ PHASE 1 ============ -->
+<div class="phase one">
+<span class="plabel one">Phase 1 — finalize and measure the loop</span>
+
+<p>No training. Three outcomes, all built on <code>/dl-test</code>:</p>
+<ol>
+  <li>Finalize the agent loop.</li>
+  <li>Prove it differs from default-claude, measurably &mdash; requires the rubric.</li>
+  <li>Test local qwen3-4b to establish a rubric baseline.</li>
+</ol>
+
+<div class="item">
+  <h4 class="t">0 &middot; <code>/dl-test</code> works <span class="status st-wip">in progress · dependency for all below</span></h4>
+  <p>Tester subagents (22 personas &times; 4 languages) generate conversation logs against a target model, scored by the rubric (<a href="dl-test-design.html">the eval-harness design</a>). Proven on one persona (<code>undervalued-at-work</code>). Remaining: emit the signed score shape; target any model via <code>--model {deep-listener|qwen3-4b|default-claude}</code>.</p>
+  <p class="exit"><strong>Exit:</strong> <code>/dl-test &lt;persona&gt; --model X</code> writes a scored log; fleet sweep produces one log per persona per model. Nothing else in Phase 1 runs without this.</p>
+</div>
+
+<div class="item">
+  <h4 class="t">1 &middot; Finalize the agent loop <span class="status st-wip">to sign off</span></h4>
+  <p>Converge <code>SKILL.md</code> (Capture / Resonate / Invite). Pending change: the <strong>echo-not-probe</strong> fix to &sect;1.3 &mdash; a reply invites by reflecting, not by extracting the next fact.</p>
+  <p class="exit"><strong>Exit:</strong> &sect;1.3 fix applied. See <code>invite-echo-not-probe.html</code>.</p>
+</div>
+
+<div class="item">
+  <h4 class="t">2 &middot; Prove it differs from default, measurably <span class="status st-todo">requires rubric</span></h4>
+  <p>The rubric makes "different" a number. Bidirectional, in <strong>two tiers</strong>: Tier 1 Core (reward) <code>resonate_confirm</code>, <code>question_stance</code> (+1 open/echo &middot; &minus;1 closed/probe), with <code>felt_heard</code>/<code>deepen_rate</code> as the &#9733; outcome; Tier 2 defensive floors (penalize) <code>jump_to_solve</code>, <code>hijack</code>, <code>narrator_leak</code>, <code>lang_native</code>, <code>question_run</code>. <code>turn_score = &Sigma;+ &minus; &Sigma;&minus;</code>. Run <strong>default-claude</strong> vs. <strong>deep-listener</strong> through <a href="dl-test-design.html"><code>/dl-test</code></a>; score both.</p>
+  <p class="exit"><strong>Exit:</strong> rubric frozen (<a href="rubric.html">rubric.html</a>); scorecard shows deep-listener &gt; default-claude.</p>
+</div>
+
+<div class="item">
+  <h4 class="t">3 &middot; Baseline local Qwen <span class="status st-todo">via Ollama</span></h4>
+  <p>Run <strong>qwen3-4b</strong> through the same <code>/dl-test</code> fleet; score with the rubric. Establishes where the untrained small model sits &mdash; the starting point Phase 2 training must move.</p>
+  <p class="exit"><strong>Exit:</strong> qwen3-4b rubric baseline recorded, alongside default-claude and deep-listener, by language and turn-bucket.</p>
+</div>
+
+<h4>Scoring</h4>
+<p><strong>Claude-as-judge</strong>, per-criterion, with a human spot-check. Judge calibration is Phase 2; Phase 1 only needs the difference to show.</p>
+</div>
+
+<!-- ============ PHASE 2 ============ -->
+<div class="phase two">
+<span class="plabel two">Phase 2 — train the model, ship on device</span>
+
+<p>Committed only if Phase 1 shows the gap. Detail in <code>training-pipeline-sft-dpo.html</code>.</p>
+
+<div class="item">
+  <h4 class="t">4 &middot; Generate SFT data with <code>/dl-test</code> <span class="status st-todo">~10k conversations</span></h4>
+  <p>Same harness, now a data generator: <strong>deep-listener (Claude + skill) as teacher</strong> runs the persona fleet through <a href="dl-test-design.html"><code>/dl-test</code></a>; rubric-scored conversations become the SFT set. High-net_score turns are the supervised targets.</p>
+  <p><strong>Scale:</strong> ~10k conversations = <strong>~100 personas &times; ~100 conversations</strong>. Personas generated combinatorially (trait &times; topic &times; emotion &times; language), not all hand-written &mdash; ~100 distinct stories, enough diversity to avoid overfitting to a handful.</p>
+</div>
+<div class="item">
+  <h4 class="t">5 &middot; SFT Qwen on a 4090 <span class="status st-todo">at home</span></h4>
+  <p>SFT a QLoRA adapter on Qwen3-4B from that data on a single 4090. <strong>Checkpoint selection:</strong> Claude-as-judge scores each checkpoint's conversations on the rubric; pick the checkpoint with the best rubric metrics (not lowest loss).</p>
+</div>
+<div class="item">
+  <h4 class="t">6 &middot; DPO on preference pairs <span class="status st-todo"></span></h4>
+  <p>From the <strong>best SFT checkpoint</strong>: at the <strong>same turn</strong> (same context), sample <strong>multiple outputs</strong>. Claude-as-judge scores each on the rubric &mdash; <strong>best = chosen (positive), the rest = rejected (negative)</strong> &rarr; preference pairs. Sampling <strong>stratified by turn bucket, oversampling mid</strong>. DPO-tune on the pairs. Fits the 4090.</p>
+</div>
+<div class="item">
+  <h4 class="t">7 &middot; Re-evaluate the DPO model <span class="status st-todo">measure the lift</span></h4>
+  <p>Run the DPO model through the same <code>/dl-test</code> + rubric eval. Compare against the SFT checkpoint and the Phase-1 baselines (default-claude, deep-listener, base qwen3-4b). Quantifies how much DPO improved rubric net_score, by language and turn-bucket.</p>
+</div>
+<div class="item">
+  <h4 class="t">8 &middot; Judge calibration <span class="status st-todo">gates steps 4&ndash;7</span></h4>
+  <p>Verify the judge agrees with human labels, especially the probe/echo boundary across zh_TW / zh_CN / ja_JP, before its scores label training data or grade checkpoints.</p>
+</div>
+<div class="item">
+  <h4 class="t">9 &middot; Deploy: iOS app, on-device <span class="status st-todo">the goal</span></h4>
+  <p>The trained Qwen runs the loop on-device in an iOS app. Requires, beyond the model:</p>
+  <ul>
+    <li><strong>Quantize</strong> the 3&ndash;4B model to run on iPhone (e.g. 4-bit) &mdash; fit memory and latency budgets.</li>
+    <li><strong>ASR</strong> &mdash; speech in, so the person talks to it.</li>
+    <li><strong>TTS</strong> &mdash; voice out, so it talks back.</li>
+    <li>The loop (<code>SKILL.md</code>) as the model's system prompt; rubric metrics for monitoring.</li>
+  </ul>
+</div>
+</div>
+
+<h2>Timeline</h2>
+<p>Sequential. Each node lists the key detail; the two &#9670; diamonds are go/no-go gates &mdash; a "no" stops there.</p>
+
+<div class="tl">
+
+  <div class="band">Now &mdash; build the harness</div>
+  <div class="node"><div class="h"><span class="num">0</span><code>/dl-test</code> works</div>
+    <div class="d">Tester subagents (22 personas &times; 4 langs) &rarr; scored conversation logs (<a href="dl-test-design.html">the harness</a>). Add <code>--model {deep-listener|qwen3-4b|default-claude}</code> + signed <code>turn_score</code>. <em>Dependency for everything below.</em></div></div>
+
+  <div class="band">Phase 1 &mdash; finalize &amp; measure (no GPU)</div>
+  <div class="node"><div class="h"><span class="num">1</span>Finalize the agent loop</div>
+    <div class="d">Apply the echo-not-probe fix to <code>SKILL.md</code> &sect;1.3. Answers <strong>Q1</strong> (rubric captures the loop) together with step 2.</div></div>
+  <div class="node"><div class="h"><span class="num">2</span>Freeze rubric + prove diff vs. default-claude</div>
+    <div class="d">Rubric: <code>turn_score = &Sigma;positive &minus; &Sigma;negative</code>. Run <strong>default-claude</strong> vs. <strong>deep-listener</strong> through <code>/dl-test</code>, Claude-as-judge scores. Target: deep-listener &gt; default-claude. Answers <strong>Q2</strong>.</div></div>
+  <div class="node"><div class="h"><span class="num">3</span>Baseline base qwen3-4b</div>
+    <div class="d">Same fleet, via Ollama (not yet installed). Records where the untrained small model sits &mdash; the starting line Phase 2 must move.</div></div>
+
+  <div class="gatept"><strong>GATE 1 &mdash; is the loop measurably better?</strong> If deep-listener &gt; default-claude and the qwen3-4b gap is visible &rarr; Phase 2. If not, no training is warranted.</div>
+
+  <div class="band">Phase 2 &mdash; train (4090 at home)</div>
+  <div class="node p2"><div class="h"><span class="num">4</span>Calibrate the judge</div>
+    <div class="d">Confirm Claude-as-judge agrees with human labels (probe/echo, all 4 langs) <em>before</em> it labels data or grades checkpoints. Gates steps 5&ndash;8.</div></div>
+  <div class="node p2"><div class="h"><span class="num">5</span>Generate ~10k SFT conversations</div>
+    <div class="d"><strong>~100 personas &times; ~100 convos</strong>, combinatorial (trait&times;topic&times;emotion&times;lang). <strong>Diversity gate first</strong> (panel: Lambert) &mdash; measure effective distinct-story count &amp; hold out <em>whole</em> personas, or 100-off-22 is the same stories re-skinned. deep-listener as teacher.</div></div>
+  <div class="node p2"><div class="h"><span class="num">6</span>SFT Qwen (QLoRA)</div>
+    <div class="d">On a single 4090. Checkpoint chosen by <strong>held-out deepen_rate, not net_score</strong> (panel: Rafailov &mdash; net_score is the proxy it would overoptimize). Frozen SFT = DPO reference. Answers <strong>Q3</strong>.</div></div>
+  <div class="node p2"><div class="h"><span class="num">7</span>DPO</div>
+    <div class="d">Same-turn multi-sample &rarr; judge. Pairs from the <strong>criterion vector, margin &ge; 2&times; judge-noise, ties discarded</strong> (panel: Rafailov/Tunstall &mdash; the scalar ties too much); oversample echo-vs-probe contrastive pairs. Answers <strong>Q4</strong>.</div></div>
+  <div class="node p2"><div class="h"><span class="num">8</span>Re-evaluate &mdash; independently</div>
+    <div class="d">Lift on a <strong>different-family judge + held-out personas + swap test</strong> (panel: Steinhardt &mdash; same-rubric selector/labeler/grader makes "gap closed" unfalsifiable). Report SFT-vs-base (Q3), DPO-vs-SFT (Q4), by language &amp; turn-bucket.</div></div>
+
+  <div class="gatept"><strong>GATE 2 &mdash; did training close enough of the gap?</strong> Trained qwen3-4b near the deep-listener ceiling &rarr; ship. If not, iterate data/DPO or reconsider model size.</div>
+
+  <div class="band">Ship</div>
+  <div class="node p2"><div class="h"><span class="num">9</span>Deploy: iOS app, on-device</div>
+    <div class="d"><strong>Quantize</strong> 3&ndash;4B (~4-bit) for iPhone + <strong>ASR</strong> (speech in) + <strong>TTS</strong> (voice out). Loop = system prompt; rubric monitors live. <em>Tooling TBD.</em></div></div>
+
+</div>
+
+<h2>Start here (Phase 1, no GPU)</h2>
+<ol>
+  <li>Finish <code>/dl-test</code>: <code>--model {deep-listener|qwen3-4b|default-claude}</code>, signed scores.</li>
+  <li>Sign off the &sect;1.3 fix and the rubric.</li>
+  <li>Install Ollama + pull Qwen3-4B.</li>
+  <li>Sweep default-claude / deep-listener / qwen3-4b; Claude-as-judge scores &rarr; the GATE 1 scorecard.</li>
+</ol>
+
+<h2>Key facts (one place)</h2>
+<table>
+<thead><tr><th>item</th><th>value</th></tr></thead>
+<tbody>
+<tr><td>Model</td><td><strong>Qwen3-4B</strong> (Apache 2.0), QLoRA adapters</td></tr>
+<tr><td>Why this base</td><td>strongest CJK + Japanese in the ~4B class; permissive license (safe to distill/quantize/ship); first-class iOS tooling (GGUF/llama.cpp/Metal, MLX, Core ML). Runner-up: Gemma 3 4B (weaker license)</td></tr>
+<tr><td>Training hardware</td><td>single 4090 (at home)</td></tr>
+<tr><td>SFT data</td><td>~10k conversations = ~100 personas &times; ~100 convos</td></tr>
+<tr><td>Personas</td><td>combinatorial: trait &times; topic &times; emotion &times; language</td></tr>
+<tr><td>Languages</td><td>en_US, zh_CN, zh_TW, ja_JP</td></tr>
+<tr><td>Reward / judge</td><td>Claude-as-judge on the positive/negative rubric (<code>turn_score = &Sigma;+ &minus; &Sigma;&minus;</code>)</td></tr>
+<tr><td>SFT checkpoint pick</td><td>best rubric score (not loss)</td></tr>
+<tr><td>DPO pairs</td><td>same-turn multi-sample from ship checkpoint; best = chosen, rest = rejected; stratify turn-bucket, oversample mid</td></tr>
+<tr><td>Deploy</td><td>~4-bit quantized + ASR + TTS, iOS on-device</td></tr>
+<tr><td>Baselines compared</td><td>default-claude, deep-listener (skill), base qwen3-4b</td></tr>
+</tbody>
+</table>
+
+<h2>References</h2>
+
+<h4>Inspiration</h4>
+<ul>
+  <li><strong>AbstRaL</strong> &mdash; <em>Augmenting LLMs' Reasoning by Reinforcing Abstract Thinking.</em> arXiv:<a href="https://arxiv.org/abs/2506.07751">2506.07751</a> (2025). RL teaches a small model a generalizable <em>way of thinking</em> against a verifiable reward; we carry the idea to a non-verifiable behavior policy via rubric-driven DPO.</li>
+</ul>
+
+<h4>Preference optimization &amp; LLM-as-judge (the &ldquo;rubric-driven DPO&rdquo; core)</h4>
+<ul>
+  <li><strong>DPO</strong> &mdash; <em>Direct Preference Optimization: Your Language Model is Secretly a Reward Model.</em> Rafailov et al., NeurIPS 2023. arXiv:<a href="https://arxiv.org/abs/2305.18290">2305.18290</a>. The optimizer that trains directly on (chosen, rejected) pairs &mdash; no separate reward model or RL loop. This is the &ldquo;DPO&rdquo; half.</li>
+  <li><strong>Zephyr (dDPO)</strong> &mdash; <em>Direct Distillation of LM Alignment.</em> Tunstall et al., 2023. arXiv:<a href="https://arxiv.org/abs/2310.16944">2310.16944</a>. Near-exact template: a strong model scores candidate outputs (AI feedback) and the preferences drive distilled DPO. The practical precedent for judge-scored pairs &rarr; DPO.</li>
+  <li><strong>Self-Rewarding Language Models.</strong> Yuan et al., ICML 2024. arXiv:<a href="https://arxiv.org/abs/2401.10020">2401.10020</a>. LLM-as-judge scores its own candidates &rarr; builds preference pairs &rarr; iterative DPO. The exact pipeline shape, minus a fixed written rubric.</li>
+  <li><strong>Constitutional AI: Harmlessness from AI Feedback.</strong> Bai et al. (Anthropic), 2022. arXiv:<a href="https://arxiv.org/abs/2212.08073">2212.08073</a>. Origin of using an explicit written set of principles (a rubric) to have an LLM generate preference labels &mdash; the conceptual parent of rubric-driven preference data.</li>
+  <li><strong>RLAIF vs. RLHF.</strong> Lee et al. (Google), 2023. arXiv:<a href="https://arxiv.org/abs/2309.00267">2309.00267</a>. Evidence that LLM-labeled preferences match human labels &mdash; the assumption behind replacing a verifiable reward with a judge's rubric verdict.</li>
+  <li><strong>LLM-as-a-Judge / MT-Bench.</strong> Zheng et al., NeurIPS 2023. arXiv:<a href="https://arxiv.org/abs/2306.05685">2306.05685</a>. Canonical LLM-judge reference: strong agreement with humans on open-ended outputs, and the judge biases (position, verbosity, self-enhancement) the rubric must control for.</li>
+</ul>
+
+<h4>Distillation &mdash; teacher &rarr; student (the &ldquo;spec &rarr; small model&rdquo; half)</h4>
+<ul>
+  <li><strong>Distilling the Knowledge in a Neural Network.</strong> Hinton, Vinyals, Dean, 2015. arXiv:<a href="https://arxiv.org/abs/1503.02531">1503.02531</a>. The foundation: train a small student to match a large teacher.</li>
+  <li><strong>Distilling Step-by-Step.</strong> Hsieh et al., 2023. arXiv:<a href="https://arxiv.org/abs/2305.02301">2305.02301</a>. Distills a large model's <em>rationales</em>, not just labels &mdash; student inherits behavior. Closest to teaching Qwen to reproduce Claude's agent policy.</li>
+  <li><strong>Sequence-Level Knowledge Distillation.</strong> Kim &amp; Rush, 2016. arXiv:<a href="https://arxiv.org/abs/1606.07947">1606.07947</a>. Distilling on the teacher's generated sequences &mdash; the mode used when Claude produces full agent trajectories to imitate.</li>
+  <li><strong>Self-Instruct.</strong> Wang et al., 2022. arXiv:<a href="https://arxiv.org/abs/2212.10560">2212.10560</a>. Teacher generates instruction/response data to fine-tune a smaller model &mdash; the data-generation loop behind our SFT corpus (stage 2).</li>
+</ul>
+
+<h4>Small / on-device models &amp; quantization (stage 4)</h4>
+<ul>
+  <li><strong>Qwen3 Technical Report.</strong> Qwen Team, 2025. arXiv:<a href="https://arxiv.org/abs/2505.09388">2505.09388</a>. The student family. <strong>Qwen3-4B</strong> is a real released dense model (4.0B / 3.6B non-embedding), <strong>Apache 2.0</strong> &mdash; the base we distill onto. (No 3B dense in Qwen3; that tier was Qwen2.5.) Model card: <a href="https://huggingface.co/Qwen/Qwen3-4B">huggingface.co/Qwen/Qwen3-4B</a>.</li>
+  <li><strong>Phi-3 Technical Report</strong> &mdash; <em>A Highly Capable Language Model Locally on Your Phone.</em> Abdin et al. (Microsoft), 2024. arXiv:<a href="https://arxiv.org/abs/2404.14219">2404.14219</a>. A 3.8B model running on a phone &mdash; closest precedent for ~3&ndash;4B under iOS-class constraints.</li>
+  <li><strong>MobileLLM.</strong> Liu et al. (Meta), ICLR 2024. arXiv:<a href="https://arxiv.org/abs/2402.14905">2402.14905</a>. Architecture guidance for on-device LLMs.</li>
+  <li><strong>AWQ</strong> &mdash; <em>Activation-aware Weight Quantization for On-Device LLM Compression.</em> Lin et al., MLSys 2024. arXiv:<a href="https://arxiv.org/abs/2306.00978">2306.00978</a>. Leading 4-bit method for on-device inference.</li>
+  <li><strong>GPTQ.</strong> Frantar et al., ICLR 2023. arXiv:<a href="https://arxiv.org/abs/2210.17323">2210.17323</a>. Standard one-shot 3&ndash;4 bit post-training quantizer; common GGUF/4-bit alternative to AWQ.</li>
+  <li><strong>QLoRA.</strong> Dettmers et al., 2023. arXiv:<a href="https://arxiv.org/abs/2305.14314">2305.14314</a>. 4-bit NF4 + LoRA &mdash; the SFT/DPO adapter method used in stages 6&ndash;7 (fits the 4090).</li>
+</ul>
+
+<h4>Project source</h4>
+<ul>
+  <li>Design transcript &mdash; SFT&rarr;DPO pipeline, checkpoint-by-rubric, turn stratification, 4090 feasibility. <code>sft_dop_rubric_transcript.txt</code>.</li>
+</ul>
+
+<hr>
+<p><small>Related planning docs: <a href="agent-loop-principle.html">agent-loop-principle.html</a> (the policy) &middot; <a href="rubric.html">rubric.html</a> &middot; <a href="dl-test-design.html">dl-test-design.html</a> (the eval harness) &middot; <code>invite-echo-not-probe.html</code> &middot; <code>training-pipeline-sft-dpo.html</code>. Harness: <code>agents/testers/</code>, <code>commands/dl-test.md</code>. Not committed &mdash; planning artifacts.</small></p>
+
+</main>
+</body>
+</html>

@@ -10,3 +10,17 @@ __pycache__/
 
 # OS
 .DS_Store
+
+# runtime scratch — conversation logs from /dl-test
+logs/
+
+# accumulating conversation + rubric data store (see data/README.md).
+# The generated subdirs are scratch; README.md + splits/ (the committed held-out
+# boundary) stay tracked. Ignore the generated subdirs specifically, not data/
+# wholesale — a blanket data/ can't re-include files whose parent is excluded.
+data/raw/
+data/scored/
+data/scorecards/
+data/runs.jsonl
+data/sft/
+data/dpo/

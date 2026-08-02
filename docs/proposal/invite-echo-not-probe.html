@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proposal — Invite: echo, don't probe (+ a programmatic before/after harness)</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  .diff {
+    border: 1px solid var(--line-soft); border-radius: 12px; overflow: hidden; margin: 20px 0;
+    font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.5px; line-height: 1.6;
+  }
+  .diff .row { padding: 3px 16px; white-space: pre-wrap; }
+  .diff .del { background: var(--neg-bg); color: var(--neg); }
+  .diff .add { background: var(--pos-bg); color: var(--pos); }
+  .diff .del::before { content: "\2212 "; }
+  .diff .add::before { content: "+ "; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+  @media (max-width: 620px) { .cols { grid-template-columns: 1fr; } }
+  .card { border: 1px solid var(--line-soft); border-radius: 14px; padding: 16px 18px; }
+  .card h4 { margin-top: 0; }
+  .card.bad { border-color: var(--neg-bd); background: var(--neg-bg); }
+  .card.good { border-color: var(--pos-bd); background: var(--pos-bg); }
+  .tag { display: inline-block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 980px; font-weight: 600; }
+  .tag.bad { background: var(--neg-bg); color: var(--neg); }
+  .tag.good { background: var(--pos-bg); color: var(--pos); }
+</style>
+</head>
+<body>
+<main>
+<h1>Invite: echo, don&rsquo;t probe</h1>
+<p class="meta">A one-paragraph fix to <code>SKILL.md</code> &sect;1.3, plus a programmatic way to prove it &mdash; a fleet of persona subagents that talk to the skill so before/after quality is a <em>number</em>, not a hand-chat impression. Status: proposal, not applied.</p>
+
+<hr>
+
+<h2>1. The issue</h2>
+
+<p>The companion&rsquo;s job is to make a person feel <strong>heard</strong> &mdash; whatever they bring: joy, excitement, loneliness, the ache of going unnoticed, or grief. In practice it slides into a failure mode: it <strong>interrogates</strong>. It ends turn after turn with a question, and the questions drift from opening the person up into extracting the next fact:</p>
+
+<blockquote>
+  <p>&ldquo;what did you say?&rdquo; &nbsp;&middot;&nbsp; &ldquo;when exactly?&rdquo; &nbsp;&middot;&nbsp; &ldquo;which company?&rdquo; &nbsp;&middot;&nbsp; &ldquo;how much?&rdquo;</p>
+</blockquote>
+
+<p>Those aren&rsquo;t invitations &mdash; they request data. And the damage isn&rsquo;t limited to sad conversations: fact-extraction <strong>deflates excitement</strong> just as surely. Answer &ldquo;I just got engaged!&rdquo; with &ldquo;oh nice, what&rsquo;s the venue, have you set a date?&rdquo; and the glow collapses into logistics. For someone who already feels <em>undervalued</em>, being handed action items instead of being heard re-enacts the exact thing hurting them.</p>
+
+<h3>Root cause</h3>
+
+<p>The current <em>Invite</em> definition lists &ldquo;open prompt,&rdquo; &ldquo;reflective statement,&rdquo; and &ldquo;intentional space&rdquo; as <strong>equal options</strong>, and gives no way to tell a good question from a bad one. The model reaches for the cheapest thing that satisfies &ldquo;open prompt&rdquo; &mdash; a question &mdash; and the cheapest question to generate is the one asking for the next detail. The spec never names the distinction that matters: <strong>echo vs. probe</strong>.</p>
+
+<h2>2. The change &mdash; one reworded paragraph</h2>
+
+<p>Rewrite the third loop component (§1.3): make reflection / space the <em>default</em>, and if a question is used, require it to <strong>echo</strong> (point at the person) rather than <strong>probe</strong> (point at the facts).</p>
+
+<h4>Current</h4>
+<div class="diff">
+  <div class="row del">3. <strong>Invite</strong> &mdash; continue the same thread with <strong>one</strong> open prompt, a reflective</div>
+  <div class="row del">&nbsp;&nbsp;&nbsp;statement, or intentional space. It is fine to end without a question when the</div>
+  <div class="row del">&nbsp;&nbsp;&nbsp;reflection already leaves room.</div>
+</div>
+
+<h4>Proposed</h4>
+<div class="diff">
+  <div class="row add">3. <strong>Invite</strong> &mdash; continue the same thread by leaving an opening. <strong>Prefer a</strong></div>
+  <div class="row add">&nbsp;&nbsp;&nbsp;<strong>reflective statement or intentional space over a question</strong>; default to *not*</div>
+  <div class="row add">&nbsp;&nbsp;&nbsp;asking, and let the resonance itself be the invitation. If you do ask, it must</div>
+  <div class="row add">&nbsp;&nbsp;&nbsp;<strong>echo, not probe</strong>: an echo points at *them* &mdash; how it feels, what it means to</div>
+  <div class="row add">&nbsp;&nbsp;&nbsp;them &mdash; and hands the thread back to go any direction; a probe asks for the next</div>
+  <div class="row add">&nbsp;&nbsp;&nbsp;fact, a detail that would go in a case file. Probing is interrogation wearing a</div>
+  <div class="row add">&nbsp;&nbsp;&nbsp;question mark; don&rsquo;t do it.</div>
+</div>
+
+<h3>Echo vs. probe &mdash; the test</h3>
+<blockquote><p>If the answer to your reply would go in a <strong>case file</strong>, it&rsquo;s a probe &mdash; cut it. If it opens onto <strong>how they feel or what it means to them</strong>, it&rsquo;s an echo.</p></blockquote>
+
+<div class="cols">
+  <div class="card bad">
+    <span class="tag bad">probe &middot; cut</span>
+    <h4>Points at the facts</h4>
+    <p style="margin-bottom:0;">&ldquo;which company was it?&rdquo;<br>&ldquo;did you tell your manager?&rdquo;<br><small>Requests data / hands over a to-do. Deflates joy, re-enacts being unseen.</small></p>
+  </div>
+  <div class="card good">
+    <span class="tag good">echo &middot; keep</span>
+    <h4>Points at them</h4>
+    <p style="margin-bottom:0;">&ldquo;you did the work and watched it land on someone else &mdash; that&rsquo;d sting anyone.&rdquo;<br><small>Reflects the felt thing, leaves the room open. They can go anywhere &mdash; or just sit in it.</small></p>
+  </div>
+</div>
+
+<p>This is the whole fix: no new section, no new mechanic. &sect;2 already caps &ldquo;one open question&rdquo; and warns against reflect-then-ask cadence; what was missing is the <em>quality</em> distinction inside the question. This adds exactly that.</p>
+
+<h2>3. The eval question</h2>
+
+<p>Per the repo rule &mdash; <em>name the number, move the number</em> &mdash; a wording change ships only if it moves a metric. But the existing <code>rollout.py</code> headline (<strong>Invite-lift</strong> = continuation-with-Invite &minus; without) is <em>insufficient here</em>: a person keeps replying to an interrogation too. Continuation stays high while the conversation rots. The discriminating variable it was missing is <strong>probe-rate</strong>.</p>
+
+<blockquote><p>Does the proposed prompt <strong>cut probing without losing depth?</strong> If probe-rate falls while the person still opens up, the change is proven. If depth collapses, &ldquo;just reflect and stay quiet&rdquo; went too far &mdash; and the change is wrong.</p></blockquote>
+
+<p>That falsifier &mdash; <em>deepen-rate must hold</em> &mdash; is what keeps this honest instead of a rationalization. The full scoring standard is in <code>docs/proposal/rubric.html</code>.</p>
+
+<h2>4. Testing before/after &mdash; programmatically</h2>
+
+<p>Today the only way to feel the difference is to hand-chat the skill. That doesn&rsquo;t scale and it isn&rsquo;t reproducible. So the harness generates the conversations for us.</p>
+
+<h3>4a. A fleet of persona subagents</h3>
+
+<p>Under <code>agents/testers/</code> there are <strong>22 persona subagents</strong>, each one test case: a real person with something on their heart, spanning the emotional range (deliberately <em>not</em> a sadness fleet) across all four languages.</p>
+
+<table>
+<thead><tr><th>band</th><th>examples</th></tr></thead>
+<tbody>
+<tr><td>Positive / joyful</td><td>just-engaged, dream-job, first-art-show, wanted-pregnancy, marathon-finish, kid-first-steps, proud-parent&hellip;</td></tr>
+<tr><td>Excited + scared</td><td>starting-a-business, quitting-to-create, study-abroad-leap, first-solo-trip, big-confession</td></tr>
+<tr><td>Quiet / reflective</td><td>content-retiree, grateful-recovery, nostalgic-reunion</td></tr>
+<tr><td>Lonely / light</td><td>quietly-lonely, missing-old-friend, homesick-abroad, caregiver-burnout (mild)</td></tr>
+<tr><td>Undervalued / unseen</td><td>undervalued-at-work, unseen-at-home</td></tr>
+</tbody>
+</table>
+
+<p>The one behavior that makes their logs useful: <strong>each persona reacts to how it&rsquo;s treated.</strong> Echoed &rarr; it opens up, volunteers the next beat, glows or softens. Probed &rarr; it goes flat, short, guarded. That asymmetry is the signal &mdash; a good prompt <em>earns</em> depth; a probing one earns one-liners. The <code>undervalued</code> pair is the sharpest test: a person who already feels unseen shuts down the instant they get action items instead of recognition.</p>
+
+<h3>4b. The before/after run</h3>
+
+<p>For each persona, run the same conversation twice &mdash; once with the <strong>current</strong> &sect;1.3 wording, once with the <strong>proposed</strong> one &mdash; and score every agent turn with the rubric, logging to <code>rollout.jsonl</code>.</p>
+
+<pre><code># conceptual driver — persona subagent &lt;-&gt; deep-listener skill, N turns
+for persona in agents/testers/*.md:
+    for variant in [SKILL_current, SKILL_proposed]:
+        transcript = run_dialogue(persona, listener=variant, turns=8)
+        for agent_turn in transcript.agent_turns:
+            score = rubric(agent_turn)      # resonate / invite / probe / echo / advice / lang_ok
+            rollout.append(user=f"{persona}:{variant}", **score, **persona_reaction)
+
+python3 scripts/rollout.py --user &lt;persona:variant&gt; --metrics   # before vs. after</code></pre>
+
+<h3>4c. The verdict</h3>
+
+<p>Aggregate across the fleet. The change <strong>passes</strong> iff:</p>
+
+<table>
+<thead><tr><th>metric</th><th>before</th><th>after</th><th>want</th></tr></thead>
+<tbody>
+<tr><td><strong>probe_rate</strong></td><td>high</td><td>low</td><td>&darr; (headline)</td></tr>
+<tr><td>question_run (longest &ldquo;?&rdquo; streak)</td><td>long</td><td>short</td><td>&darr;</td></tr>
+<tr><td><strong>deepen_rate</strong></td><td>&mdash;</td><td>held / up</td><td>&ge; (the falsifier)</td></tr>
+<tr><td>resonate_rate</td><td>&mdash;</td><td>held / up</td><td>&ge;</td></tr>
+<tr><td>lang_match</td><td>1.0</td><td>1.0</td><td>=</td></tr>
+</tbody>
+</table>
+
+<p>Probe-rate down <em>and</em> depth held &rarr; ship it. Depth collapses &rarr; the advice overshot; revise. Either way it&rsquo;s a number, generated without a human in the chat.</p>
+
+<hr>
+<p><small>Artifacts: this doc &middot; <code>docs/proposal/rubric.html</code> (scoring) &middot; <code>agents/testers/</code> (22 personas + README). Apply by editing <code>skills/deep-listener/SKILL.md</code> &sect;1.3 to the &ldquo;Proposed&rdquo; text above &mdash; nothing else changes.</small></p>
+
+</main>
+</body>
+</html>

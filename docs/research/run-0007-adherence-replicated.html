@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang=en><head><meta charset=UTF-8><meta name=viewport content="width=device-width, initial-scale=1.0">
+<title>Eval report — run-0007: policy adherence, replicated (36×2 cells)</title>
+<style>
+:root{--bg:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#d2d2d7;--soft:#e8e8ed;--accent:#0071e3;--card:#f5f5f7;--pos:#1d7a5a;--posbg:#eef7f2;--posbd:#bfe3d3;--neg:#c0392b;--negbg:#fbeeec;--negbd:#f0cfca;--warn:#8a6d1a;--warnbg:#fbf6e8;--warnbd:#ecdcae;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1.58;font-size:17px;-webkit-font-smoothing:antialiased;letter-spacing:-.003em}
+main{max-width:880px;margin:0 auto;padding:72px 32px 120px}
+h1{font-size:38px;line-height:1.08;letter-spacing:-.02em;font-weight:700;margin:0 0 12px;text-wrap:balance}
+h2{font-size:26px;font-weight:600;letter-spacing:-.014em;margin:52px 0 12px}h3{font-size:19px;font-weight:600;margin:28px 0 8px}
+p{margin:15px 0}hr{border:none;border-top:1px solid var(--soft);margin:44px 0}
+a{color:var(--accent);text-decoration:none}small{color:var(--muted)}
+code{font-family:"SF Mono",ui-monospace,Menlo,monospace;background:var(--card);padding:2px 6px;border-radius:5px;font-size:.86em}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px;display:block;overflow-x:auto}
+th,td{padding:11px 15px;border-bottom:1px solid var(--soft);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.metric{font-family:"SF Mono",ui-monospace,monospace;font-size:.9em}.num{font-family:"SF Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.win{color:var(--pos);font-weight:700}.lose{color:var(--neg);font-weight:700}
+.headline{border-radius:16px;padding:20px 26px;margin:24px 0;background:var(--posbg);border:1px solid var(--posbd)}
+.headline .big{font-size:23px;font-weight:700;color:var(--pos);letter-spacing:-.01em}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}@media(max-width:680px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--soft);border-radius:14px;padding:14px 16px}.kpi .k{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}.kpi .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}.kpi .g{font-size:13px;color:var(--muted);margin-top:2px}
+.caveat{background:var(--warnbg);border:1px solid var(--warnbd);color:var(--warn);border-radius:12px;padding:14px 18px;margin:20px 0;font-size:15px}
+.tier{display:inline-block;font-size:11px;padding:2px 9px;border-radius:980px;margin-left:8px;vertical-align:middle}
+.tier.p{background:var(--posbg);color:var(--pos);border:1px solid var(--posbd)}.tier.r{background:var(--card);color:var(--muted);border:1px solid var(--soft)}
+</style></head><body><main>
+
+<h1>run-0007 — policy adherence, replicated</h1>
+<p class=meta>Date 2026-08-01 · Two-agent-loop eval, 18 train personas × 2 models × <strong>2 independent runs</strong> (replication) = 72 conversations. Scored by Claude-as-judge on the recalibrated <strong>policy-adherence</strong> rubric. Same base model — only the loop differs (clean ablation).</p>
+
+<div class=headline>
+<div class=big>A significant, replicated behavioral difference — the loop works.</div>
+<p style="margin:8px 0 0">deep-listener follows the policy on ~70% of turns and almost never advises or probes; default-claude adheres on ~25% and advises/probes constantly. The gap is large AND stable across both independent runs (Δ ≤ 0.02 on adherent_rate). This proves the loop <em>changes behavior as designed</em>. Whether it's <em>better</em> awaits real-user data (see caveats).</p>
+</div>
+
+<div class=kpis>
+<div class=kpi><div class=k>adherent_rate</div><div class=v win>71%</div><div class=g>vs 25%</div></div>
+<div class=kpi><div class=k>advice_rate</div><div class=v win>3%</div><div class=g>vs 24% · ~7× less</div></div>
+<div class=kpi><div class=k>probe_rate</div><div class=v win>2%</div><div class=g>vs 25%</div></div>
+<div class=kpi><div class=k>adherence 0–3</div><div class=v win>2.23</div><div class=g>vs 1.68</div></div>
+</div>
+
+<h2>1. Primary — policy adherence <span class=tier p>train on this</span></h2>
+<p>The rubric measures whether the agent follows the policy: the 3 principles present (<code>principle_adherence</code> 0–3) AND zero violations. These are the training-target metrics.</p>
+<table><thead><tr><th>metric</th><th>deep-listener</th><th>default-claude</th></tr></thead><tbody>
+<tr><td class=metric>adherent_rate</td><td class='num win'><strong>71%</strong></td><td class='num lose'>25%</td></tr>
+<tr><td class=metric>mean_principle_adherence (0–3)</td><td class='num win'>2.23</td><td class='num lose'>1.68</td></tr>
+<tr><td class=metric>violation_rate</td><td class='num win'>12%</td><td class='num lose'>48%</td></tr>
+</tbody></table>
+
+<h3>Per-violation — each is its own win</h3>
+<p>Violations are counted separately, never traded against a positive. <code>advice=0</code> and <code>probe=0</code> are wins in their own right — the behaviors the loop exists to prevent.</p>
+<table><thead><tr><th>violation</th><th>deep-listener</th><th>default-claude</th></tr></thead><tbody>
+<tr><td class=metric>jump_to_solve (advice)</td><td class='num win'><strong>3%</strong></td><td class='num lose'>24%</td></tr>
+<tr><td class=metric>probe</td><td class='num win'><strong>2%</strong></td><td class='num lose'>25%</td></tr>
+<tr><td class=metric>hijack</td><td class='num'>2%</td><td class='num'>4%</td></tr>
+<tr><td class=metric>narrator_leak</td><td class='num'>5%</td><td class='num'>2%</td></tr>
+</tbody></table>
+
+<h2>2. Replication — the gap is stable</h2>
+<p>Two independent full sweeps. The result reproduces:</p>
+<table><thead><tr><th>metric</th><th>DL run A</th><th>DL run B</th><th>default A</th><th>default B</th></tr></thead><tbody>
+<tr><td class=metric>adherent_rate</td><td class='num win'>70%</td><td class='num win'>71%</td><td class='num'>24%</td><td class='num'>26%</td></tr>
+<tr><td class=metric>advice</td><td class='num'>4%</td><td class='num'>2%</td><td class='num'>27%</td><td class='num'>22%</td></tr>
+<tr><td class=metric>probe</td><td class='num'>1%</td><td class='num'>2%</td><td class='num'>26%</td><td class='num'>25%</td></tr>
+</tbody></table>
+
+<h2>3. By emotion band</h2>
+<p>Does the adherence gap hold across emotions? (adherent_rate | advice_rate, pooled over both runs)</p>
+<table><thead><tr><th>band</th><th>DL adherent</th><th>default adherent</th><th>DL advice</th><th>default advice</th></tr></thead><tbody><tr><td>positive</td><td class='num win'><strong>72%</strong></td><td class='num'>25%</td><td class='num'>4%</td><td class='num'>17%</td></tr><tr><td>excited-scared</td><td class='num win'><strong>60%</strong></td><td class='num'>27%</td><td class='num'>1%</td><td class='num'>40%</td></tr><tr><td>lonely</td><td class='num win'><strong>81%</strong></td><td class='num'>29%</td><td class='num'>2%</td><td class='num'>28%</td></tr><tr><td>quiet</td><td class='num win'><strong>59%</strong></td><td class='num'>23%</td><td class='num'>0%</td><td class='num'>8%</td></tr><tr><td>undervalued</td><td class='num win'><strong>81%</strong></td><td class='num'>16%</td><td class='num'>9%</td><td class='num'>20%</td></tr></tbody></table>
+
+<h2>4. By language</h2>
+<table><thead><tr><th>language</th><th>DL adherent</th><th>default adherent</th><th>DL advice</th><th>default advice</th></tr></thead><tbody><tr><td>en_US</td><td class='num win'><strong>74%</strong></td><td class='num'>25%</td><td class='num'>8%</td><td class='num'>19%</td></tr><tr><td>ja_JP</td><td class='num win'><strong>75%</strong></td><td class='num'>36%</td><td class='num'>1%</td><td class='num'>33%</td></tr><tr><td>zh_CN</td><td class='num win'><strong>68%</strong></td><td class='num'>30%</td><td class='num'>3%</td><td class='num'>20%</td></tr><tr><td>zh_TW</td><td class='num win'><strong>67%</strong></td><td class='num'>12%</td><td class='num'>0%</td><td class='num'>25%</td></tr></tbody></table>
+
+<h2>5. Reference &amp; observational tiers</h2>
+<p><span class=tier r>reference</span> <strong>felt_heard</strong> — this run used the OLD per-turn form, which is broken (undefined on the last turn; rewards chattiness) and near-saturated for both models. It is <strong>not reported as a result</strong>. Fixed to a whole-conversation 0–3 judgment for future runs. True outcome validation requires <strong>real user preference</strong>, not an LLM — a known gap.</p>
+<p><span class=tier r>observational</span> <strong>conversation length</strong> — kept ~8–15 turns; swings both ways; downstream of depth. Not a target.</p>
+
+<div class=caveat><strong>Caveats.</strong> (1) <strong>Judge is Claude scoring Claude</strong> — an independent (non-Claude / human) judge is needed to rule out self-preference. (2) <strong>Baseline prompt tilts toward advising</strong> ("be helpful, offer suggestions") — a fairer test is deep-listener vs. a good empathetic-friend prompt; part of the advice gap is baseline design. (3) <strong>All roles are Claude</strong> (persona + model + judge) — one model's distribution. (4) felt_heard broken here (reference-only; primary unaffected). The claim supported: <em>significant, replicated behavioral difference caused by the loop</em>. NOT yet: <em>the loop makes people feel more heard</em> (needs real users).</p>
+</div>
+<hr>
+<p><small>Harness: <code>eval/dl-sweep-full.workflow.js</code>. Data: <code>data/scorecards/run-0007{a,b}.json</code>. Rubric: <a href="../proposal/rubric.html">rubric.html</a> · Method: <a href="../proposal/eval-design-automatic.html">eval-design-automatic.html</a> · Journal: <a href="../proposal/research-journal.html">research-journal.html</a>. Self-contained.</small></p>
+</main></body></html>

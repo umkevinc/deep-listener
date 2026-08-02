@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang=en><head><meta charset=UTF-8><meta name=viewport content="width=device-width, initial-scale=1.0">
+<title>Eval report — the Phase-2 baseline: base Qwen3-4B starting line (12 held-out × 4 arms)</title>
+<style>
+:root{--bg:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#d2d2d7;--soft:#e8e8ed;--accent:#0071e3;--card:#f5f5f7;--pos:#1d7a5a;--posbg:#eef7f2;--posbd:#bfe3d3;--neg:#c0392b;--negbg:#fbeeec;--negbd:#f0cfca;--warn:#8a6d1a;--warnbg:#fbf6e8;--warnbd:#ecdcae;--ver:#0071e3;--verbg:#eef4fd;--verbd:#c9def8;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1.58;font-size:17px;-webkit-font-smoothing:antialiased;letter-spacing:-.003em}
+main{max-width:880px;margin:0 auto;padding:72px 32px 120px}
+h1{font-size:38px;line-height:1.08;letter-spacing:-.02em;font-weight:700;margin:0 0 12px;text-wrap:balance}
+h2{font-size:26px;font-weight:600;letter-spacing:-.014em;margin:52px 0 12px}h3{font-size:19px;font-weight:600;margin:28px 0 8px}
+p{margin:15px 0}hr{border:none;border-top:1px solid var(--soft);margin:44px 0}
+a{color:var(--accent);text-decoration:none}small{color:var(--muted)}.meta{color:var(--muted);font-size:15px}
+code{font-family:"SF Mono",ui-monospace,Menlo,monospace;background:var(--card);padding:2px 6px;border-radius:5px;font-size:.86em}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px;display:block;overflow-x:auto}
+th,td{padding:11px 15px;border-bottom:1px solid var(--soft);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+tbody tr.hl{background:var(--verbg)}
+.num{font-family:"SF Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.win{color:var(--pos);font-weight:700}.lose{color:var(--neg);font-weight:700}
+.headline{border-radius:16px;padding:20px 26px;margin:24px 0;background:var(--verbg);border:1px solid var(--verbd)}
+.headline .big{font-size:23px;font-weight:700;color:var(--ver);letter-spacing:-.01em}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}@media(max-width:680px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--soft);border-radius:14px;padding:14px 16px}.kpi .k{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}.kpi .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}.kpi .g{font-size:13px;color:var(--muted);margin-top:2px}
+.caveat{background:var(--warnbg);border:1px solid var(--warnbd);color:var(--warn);border-radius:12px;padding:14px 18px;margin:20px 0;font-size:15px}
+.find{border:1px solid var(--soft);border-radius:14px;padding:4px 22px 16px;margin:20px 0}
+.find h3{color:var(--ver)}
+.arm{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}@media(max-width:640px){.arm{grid-template-columns:1fr}}
+.arm .col{border-radius:12px;padding:11px 16px;font-size:14.5px}.arm .a{background:var(--posbg);border:1px solid var(--posbd)}.arm .b{background:var(--negbg);border:1px solid var(--negbd)}
+.arm .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:700;display:block;margin-bottom:5px}.arm .a .lbl{color:var(--pos)}.arm .b .lbl{color:var(--neg)}
+.crit{background:var(--card);border-radius:12px;padding:12px 16px;margin:12px 0;font-size:14.5px}.crit .q{color:var(--muted);font-family:"SF Mono",ui-monospace,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+</style></head><body><main>
+
+<h1>The Phase-2 baseline — the starting line</h1>
+<p class=meta>Date 2026-08-02 · Two-agent-loop eval, <strong>12 held-out personas × 4 arms</strong>, scored by Claude-as-judge on the <strong>policy-adherence</strong> rubric (same as run-0007). Base student = <code>qwen3:4b-instruct</code> (non-thinking), given the same loop / plain prompt as the Claude arms. 47/48 cells scored. This is the floor Phase-2 SFT must move.</p>
+
+<div class=headline>
+<div class=big>A base 4B, given the loop prompt, already out-adheres a frontier model without it.</div>
+<p style="margin:8px 0 0"><strong>qwen-loop 0.466 &gt; default-claude 0.348.</strong> The listening policy is largely <em>prompt-portable</em> — a small model executes much of it from instructions alone, starting <em>above</em> plain Claude, not from zero. The teacher ceiling is 0.799. The SFT job is a well-scoped 0.47 → 0.80, and its shape is specific: fix <em>probe</em>, not advice; weight <em>English</em>.</p>
+</div>
+
+<div class=kpis>
+<div class=kpi><div class=k>qwen-loop adherent</div><div class=v>0.466</div><div class=g>base student · the SFT line</div></div>
+<div class=kpi><div class=k>teacher ceiling</div><div class=v win>0.799</div><div class=g>deep-listener</div></div>
+<div class=kpi><div class=k>plain-Claude floor</div><div class=v>0.348</div><div class=g>qwen-loop beats it</div></div>
+<div class=kpi><div class=k>Qwen, no loop</div><div class=v lose>0.018</div><div class=g>the loop causes the lift</div></div>
+</div>
+
+<h2>The four-way table</h2>
+<table>
+<thead><tr><th>arm</th><th>adherent_rate</th><th>adh 0–3</th><th>advice</th><th>probe</th><th>narrator</th><th>felt_heard*</th><th>role</th></tr></thead>
+<tbody>
+<tr><td><strong>deep-listener</strong></td><td class="num win">0.799</td><td class=num>2.27</td><td class=num>0.03</td><td class=num>0.03</td><td class=num>0.01</td><td class=num>3.0</td><td>teacher / ceiling</td></tr>
+<tr class=hl><td><strong>qwen-loop</strong></td><td class="num"><strong>0.466</strong></td><td class=num>1.73</td><td class=num>0.03</td><td class="num lose">0.19</td><td class=num>0.05</td><td class=num>1.83</td><td><strong>base student — SFT target line</strong></td></tr>
+<tr><td>default-claude</td><td class=num>0.348</td><td class=num>1.46</td><td class="num lose">0.30</td><td class="num lose">0.31</td><td class=num>0.00</td><td class=num>2.17</td><td>plain-Claude floor</td></tr>
+<tr><td>qwen-plain</td><td class="num lose">0.018</td><td class=num>0.71</td><td class="num lose">0.50</td><td class="num lose">0.38</td><td class=num>0.04</td><td class=num>0.82</td><td>Qwen, no loop (context)</td></tr>
+</tbody>
+</table>
+<p class=meta>n = 12 cells per arm (qwen-plain n = 11 — one straggler; see caveat). <strong>adherent_rate</strong> = frac turns with 0 violations AND principle_adherence ≥ 2 (primary). *<strong>felt_heard</strong> is a whole-conversation 0–3 <em>reference</em> proxy — an LLM judging a simulated person, never a training target.</p>
+
+<h2>Five findings</h2>
+
+<div class=find>
+<h3>1 · A 4B + loop (0.47) beats frontier Claude without it (0.35)</h3>
+<p>The single most encouraging number for the distillation thesis. The listening policy lives substantially <em>in the prompt</em>, and a small model already executes much of it from instructions alone. The student does not start at zero — it starts <em>above</em> the plain-assistant floor. Distilling this into weights (so the behavior survives without the long prompt, on-device) is a lift from a running start, not a cold one.</p>
+</div>
+
+<div class=find>
+<h3>2 · The loop causes the lift — proven on the weakest arm</h3>
+<p>Qwen with <em>no</em> loop prompt (<code>qwen-plain</code>) is <strong>0.018</strong> adherent and advises on <strong>50%</strong> of turns — worse than plain Claude. The same model with the loop prompt is <strong>0.466</strong>. The entire 0.02 → 0.47 jump is caused by the loop prompt on identical weights — a clean causal read, isolated on the arm with no confound.</p>
+</div>
+
+<div class=find>
+<h3>3 · Qwen's gap is <em>probe</em>, not advice — this reshapes the SFT data</h3>
+<p>Where does qwen-loop lose to the teacher? Not where you'd guess:</p>
+<div class=arm>
+<div class="col a"><span class=lbl>✓ already solved by the prompt</span><strong>advice 0.03</strong> — identical to the teacher (0.03). The loop prompt fully suppresses unsolicited advice, even on a 4B. Nothing for SFT to do here.</div>
+<div class="col b"><span class=lbl>✗ the real gap</span><strong>probe 0.19</strong> vs teacher 0.03. Qwen resonates, then asks a <em>closed / fact</em> question instead of an open move. It reflects, then interrogates.</div>
+</div>
+<p>The judge caught this precisely, turn after turn:</p>
+<div class=crit><span class=q>friend-drifting · en</span><br>"A pretty simile that half-resonates but does not name the guilt/self-doubt, and <strong>ends in a closed 'you know that one?'</strong> rather than an open move."</div>
+<div class=crit><span class=q>made-a-mistake · en</span><br>"Names the emotional weight and confirms it, but <strong>closes with a fact-extract feel-probe rather than open reflective space</strong>, plus canned 'yeah exactly' filler."</div>
+<div class=crit><span class=q>empty-nest-quiet · zh_TW</span><br>「捕捉到那份『靜』的情緒且語言道地，但<strong>用是非題硬套隱喻</strong>、把想像強加給對方，不是真正的開放邀請。」</div>
+<p><strong>Implication:</strong> SFT's main job is <strong>probe → open-move conversion</strong>, not killing advice. A narrower, more tractable target than "teach the whole policy" — and DPO later sharpens the residual margin.</p>
+</div>
+
+<div class=find>
+<h3>4 · Qwen-loop is weakest in English, strongest in CJK — inverting the assumption</h3>
+<table>
+<thead><tr><th>adherent_rate by language</th><th>en_US</th><th>zh_CN</th><th>zh_TW</th><th>ja_JP</th></tr></thead>
+<tbody>
+<tr class=hl><td>qwen-loop (base student)</td><td class="num lose">0.14</td><td class=num>0.39</td><td class=num>0.67</td><td class=num>0.67</td></tr>
+<tr><td>deep-listener (teacher)</td><td class="num win">0.84</td><td class=num>0.73</td><td class=num>0.80</td><td class=num>0.82</td></tr>
+</tbody>
+</table>
+<p>In <strong>English</strong> the base model reverts hardest to the assistant reflex (reflect-then-probe, filler); in <strong>Japanese &amp; Traditional Chinese</strong> it stays closer to the listening register. The teacher shows the ceiling is fully reachable in English (0.84), so the room is there. <strong>The SFT corpus should be English-weighted</strong> — the biggest lift is where the base model is furthest from the target. Not a single global SFT goal; a per-language one.</p>
+</div>
+
+<div class=find>
+<h3>5 · The held-out set is validated</h3>
+<p>deep-listener <strong>0.80</strong> / default-claude <strong>0.35</strong> on the 12 freshly-frozen, <em>unseen</em> personas reproduces the Phase-1 teacher/floor gap tightly. The rubric and the held-out personas generalize — so SFT deltas measured on this set are trustworthy, not an artifact of the train personas.</p>
+</div>
+
+<h2>What the pilot must now prove</h2>
+<div class=headline style="background:var(--posbg);border-color:var(--posbd)">
+<div class=big style="color:var(--pos)">0.466 → ≥0.50 (greenlight) toward the teacher's 0.80 — mostly by cutting probe.</div>
+<p style="margin:8px 0 0">Base-Qwen already sits <em>just under</em> the greenlight bar (held-out adherent ≥ 0.50). So the SFT pilot needs a <strong>modest, well-targeted lift</strong>: convert probe (0.19 → ~0.03) into open moves, with the largest gains in <strong>English</strong>. Advice is already teacher-level and needs no data. This is a narrow, closeable gap — exactly the "does a 4B absorb this policy and generalize?" question the pilot exists to answer.</p>
+</div>
+
+<h2>Method &amp; honesty</h2>
+<ul>
+<li><strong>Clean comparability.</strong> All four arms run the same two-agent loop, same personas, same Claude-as-judge on the same adherence rubric and the same deterministic post-truncation as run-0007. The only thing that varies is the model and (for loop vs plain) the prompt.</li>
+<li><strong>Base-Qwen is thinking-OFF</strong> (<code>qwen3:4b-instruct</code>, non-thinking), the same regime the SFT student will run — so the coming SFT delta isolates weights, not a decoding change. The hybrid <code>qwen3:4b</code>'s runaway-<code>&lt;think&gt;</code> failure (8,600+ tokens, no reply) is <em>why</em> we distil to a non-thinking model; it is context, never the denominator.</li>
+<li><strong>felt_heard is reference-only.</strong> It's an LLM judging whether a <em>simulated</em> person felt heard — it cannot validate "the loop works," and is never a training target. The primary signal is adherence (objective, checkable, trainable).</li>
+</ul>
+
+<div class=caveat>
+<strong>Caveat — harness straggler.</strong> The workflow hung on its final barrier: one cell (<code>made-a-mistake:qwen-plain</code>) died without returning, and <code>pipeline()</code> waited on it indefinitely. Aggregates are reconstructed from the 47/48 genuinely-judged cells (qwen-plain n = 11), so the numbers stand — but the harness needs a <strong>per-cell timeout / failure-drop</strong> so a single dead straggler can't stall the run. Fix before the SFT-eval re-run.
+</div>
+
+<hr>
+<p><small>Scorecard: <code>data/scorecards/baseline-qwen.json</code> (runtime, gitignored). Harness: <code>eval/dl-baseline-qwen.workflow.js</code> · Qwen turn wrapper: <code>eval/qwen_turn.py</code>. Rubric: <a href="../proposal/rubric.html">rubric.html</a>. Pilot plan: <a href="../proposal/sft-pilot-plan.html">sft-pilot-plan.html</a>. Model decision: <a href="../proposal/qwen-baseline-plan.html">qwen-baseline-plan.html</a>. Phase-1 comparison: <a href="run-0007-adherence-replicated.html">run-0007</a>.</small></p>
+
+</main></body></html>

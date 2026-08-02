@@ -1,0 +1,27 @@
+“We do- we do have some, we do have some rubrics like um you shouldn't be behave like probing, asking, try to try to like solve problems. You should be uh like being like inviting and then being a good listener. Things like that”
+
+Right. Let me think for a second, because that's- that's actually very strong for a rubric. Make it fine-grained and bi-directional. Reward things you want and penalize things you don't. So not just be empathetic, but don't jump into solving. Don't interrogate and don't hijack the conversation. Then have your LLM judge
+
+“Yep”
+
+score each criterion separately. That will give you a much richer training signal than a single rating. And it's easier to debug when you build your DPO pairs.
+
+“So, let's take a step back. I like that. Um, so that means we will uh large teacher model to generate conversation. training data, and then will SFT tune the Qlora, will run rubric to find the best checkpoint, um we'll use that and then create more samples. at different step turns at the conversation, create samples and then use rubric to decide the preference. And we'll pick the best and label the rest and then we'll DPO tune that”
+
+Yeah. Let me double check that, but Yeah, that's exactly right. That's the whole loop. I'd tweak one thing for DPO data. Sample from the SFT checkpoint you're actually planning to ship, not the teacher, so the preferences match the student's
+
+“Oh yeah, yeah, yeah. That's what I mean”
+
+Great. Then,
+
+“Sample from the SFT checkpoint. And then We about the turn, like turn distribution, like cause it could be like earlier turn or deeper turns. What do you think”
+
+Let me check. That is a very smart question. I would actually stratify it. Don't sample uniformly. Bucket it. Early, mid, late.
+
+“Yeah Oh”
+
+Yeah, because actually mid turns are usually where flow breaks. So oversample there, but still include some early and late ones. And yeah, I'd love to report results by turn bucket, as well. It usually tells a richer story than just a single number. It shows that where DPO helps.
+
+“That is really cool. And then you know if we can do training, DPO training, on the 4090s or that needs a bigger GPU”
+
+Let me check on that. The nice part is DPO with QLoRA on a 3 or 4B model is doable on a 4090. You might need to keep the context length reasonable and batch sizes small, but your pairs are short, so that's fairly friendly. If

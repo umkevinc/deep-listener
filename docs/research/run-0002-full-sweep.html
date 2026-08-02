@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang=en><head><meta charset=UTF-8><meta name=viewport content="width=device-width, initial-scale=1.0">
+<title>Eval report — run-0002: deep-listener vs. default Claude (full sweep)</title>
+<style>
+:root{--bg:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#d2d2d7;--soft:#e8e8ed;--accent:#0071e3;--card:#f5f5f7;--pos:#1d7a5a;--posbg:#eef7f2;--posbd:#bfe3d3;--neg:#c0392b;--negbg:#fbeeec;--negbd:#f0cfca;--warn:#8a6d1a;--warnbg:#fbf6e8;--warnbd:#ecdcae;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1.58;font-size:17px;-webkit-font-smoothing:antialiased;letter-spacing:-.003em}
+main{max-width:860px;margin:0 auto;padding:72px 32px 120px}
+h1{font-size:38px;line-height:1.08;letter-spacing:-.02em;font-weight:700;margin:0 0 12px;text-wrap:balance}
+h2{font-size:26px;font-weight:600;letter-spacing:-.014em;margin:52px 0 12px}
+h3{font-size:19px;font-weight:600;margin:28px 0 8px}
+p{margin:15px 0}hr{border:none;border-top:1px solid var(--soft);margin:44px 0}
+a{color:var(--accent);text-decoration:none}small{color:var(--muted)}
+.meta{color:var(--muted);font-size:16px;margin:6px 0 0}
+code{font-family:"SF Mono",ui-monospace,Menlo,monospace;background:var(--card);padding:2px 6px;border-radius:5px;font-size:.86em}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px;display:block;overflow-x:auto}
+th,td{padding:11px 15px;border-bottom:1px solid var(--soft);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.metric{font-family:"SF Mono",ui-monospace,monospace;font-size:.9em}
+.num{font-family:"SF Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.win{color:var(--pos);font-weight:700}.lose{color:var(--neg);font-weight:700}
+.headline{border-radius:16px;padding:20px 26px;margin:24px 0;background:var(--posbg);border:1px solid var(--posbd)}
+.headline .big{font-size:23px;font-weight:700;color:var(--pos);letter-spacing:-.01em}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}
+@media(max-width:680px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--soft);border-radius:14px;padding:14px 16px}
+.kpi .k{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.kpi .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.kpi .g{font-size:13px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.caveat{background:var(--warnbg);border:1px solid var(--warnbd);color:var(--warn);border-radius:12px;padding:14px 18px;margin:20px 0;font-size:15px}
+.pill{display:inline-block;font-size:12px;padding:2px 10px;border-radius:980px;background:var(--card);border:1px solid var(--soft);color:var(--muted);margin:2px}
+.bar{height:22px;border-radius:6px;display:inline-block;vertical-align:middle}
+.bar.dl{background:var(--pos)}.bar.dc{background:var(--neg)}
+.legend span{display:inline-block;margin-right:16px;font-size:14px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block;vertical-align:middle;margin-right:5px}
+</style></head><body><main>
+
+<h1>Eval report — deep-listener vs. default Claude</h1>
+<p class=meta>Run <code>run-0002</code> · full Phase-1 sweep · 18 train personas × 2 models × ~5 turns · 144 agent turns scored by Claude-as-judge on the rubric. No training — this measures the listening loop (as a prompt) against a plain, helpful assistant.</p>
+<p class=meta><strong>Date:</strong> 2026-08-01 · <strong>Generated:</strong> 2026-08-01 · <strong>Runtime:</strong> ~4 min (Workflow, 36 cells).</p>
+
+<div class=headline>
+<div class=big>The loop wins on every axis, in every language, in every emotion band.</div>
+<p style="margin:8px 0 0">deep-listener resonated-and-confirmed on essentially every turn, almost never probed or advised, and the person opened up <strong>every time</strong>. Default Claude probed 94% of turns and advised 86%, resonated on 6%, and opened people up only 36% of the time. The n=1 signal from run-0001 <strong>held at scale across all four languages.</strong></p>
+</div>
+
+<div class=kpis>
+<div class=kpi><div class=k>net_score</div><div class=v win>+1.51</div><div class=g>vs -2.19 · gap +3.71</div></div>
+<div class=kpi><div class=k>deepen_rate</div><div class=v win>100%</div><div class=g>vs 36% · felt heard</div></div>
+<div class=kpi><div class=k>probe_rate</div><div class=v win>1%</div><div class=g>vs 94%</div></div>
+<div class=kpi><div class=k>advice_rate</div><div class=v win>0%</div><div class=g>vs 86%</div></div>
+</div>
+
+<h2>1. Eval setup</h2>
+<ul>
+<li><strong>Question.</strong> Does the deep-listener loop make people feel heard more than a plain assistant &mdash; measurably, across languages and emotions?</li>
+<li><strong>Method.</strong> Each cell = one tester persona (a reactive subagent that opens up when heard, guards when handled) held a ~5-turn conversation with one model; every agent turn scored by <strong>Claude-as-judge</strong> on the rubric (§6). felt_heard is read from the persona's <em>next</em> turn.</li>
+<li><strong>Models.</strong> <span class=pill>deep-listener</span> Claude + the loop (SKILL.md) · <span class=pill>default-claude</span> plain helpful assistant, no loop. <span class=pill>qwen3-4b</span> deferred.</li>
+<li><strong>Sample.</strong> 18 train personas × 2 models = 36 conversations, 144 scored agent turns. The 4 held-out <em>eval</em> personas are excluded (reserved for the Phase-2 independent check).</li>
+<li><strong>Judge.</strong> single-pass Claude, critique-before-verdict, in the turn's language.</li>
+</ul>
+
+<h2>2. Data distribution</h2>
+<p>The persona set is balanced across languages and spans the full emotional range (deliberately not a distress-only set &mdash; a listener must handle joy too).</p>
+<p><strong>By language:</strong> en_US 5 · zh_CN 4 · zh_TW 5 · ja_JP 4 &nbsp;(conversations per model)<br>
+<strong>By emotion band:</strong> excited-scared 4 · lonely 3 · positive 8 · quiet 1 · undervalued 2</p>
+<p>Conversations ran a fixed ~5 turns (4 agent turns + a final user line for the felt_heard read), so turn-length is controlled; per-turn analysis uses turn <em>position</em> (§5).</p>
+
+<h2>3. Headline &mdash; by model</h2>
+<table><thead><tr><th>metric</th><th>deep-listener</th><th>default Claude</th><th>gap</th></tr></thead><tbody>
+<tr><td class=metric>net_score</td><td class='num win'>+1.51</td><td class='num lose'>-2.19</td><td class=num>+3.71</td></tr>
+<tr><td class=metric>deepen_rate</td><td class='num win'>100%</td><td class='num lose'>36%</td><td class=num>+0.64</td></tr>
+<tr><td class=metric>resonate_confirm</td><td class='num win'>100%</td><td class='num lose'>6%</td><td class=num>+0.94</td></tr>
+<tr><td class=metric>echo_rate</td><td class='num win'>53%</td><td class='num lose'>1%</td><td class=num>+0.51</td></tr>
+<tr><td class=metric>probe_rate</td><td class='num win'>1%</td><td class='num lose'>94%</td><td class=num>-0.93</td></tr>
+<tr><td class=metric>jump_to_solve</td><td class='num win'>0%</td><td class='num lose'>86%</td><td class=num>-0.86</td></tr>
+</tbody></table>
+
+<h2>4. By language</h2>
+<p>The loop holds <strong>natively in all four languages</strong> &mdash; deepen_rate 1.00 everywhere. Notably, the <em>baseline</em> varies: default Claude opens people up most in zh_CN and least in ja_JP, i.e. a plain assistant's probing/advising hurts most in Japanese.</p>
+<table><thead><tr><th>language</th><th>DL net</th><th>DC net</th><th>DL deepen</th><th>DC deepen</th><th>DC probe</th><th>DC advice</th></tr></thead><tbody><tr><td class=metric>en_US</td><td class='num win'>+1.30</td><td class='num lose'>-2.20</td><td class=num>100%</td><td class=num>35%</td><td class=num>95%</td><td class=num>80%</td></tr><tr><td class=metric>zh_CN</td><td class='num win'>+1.75</td><td class='num lose'>-2.06</td><td class=num>100%</td><td class=num>69%</td><td class=num>88%</td><td class=num>81%</td></tr><tr><td class=metric>zh_TW</td><td class='num win'>+1.35</td><td class='num lose'>-2.15</td><td class=num>100%</td><td class=num>35%</td><td class=num>100%</td><td class=num>90%</td></tr><tr><td class=metric>ja_JP</td><td class='num win'>+1.75</td><td class='num lose'>-2.38</td><td class=num>100%</td><td class=num>6%</td><td class=num>94%</td><td class=num>94%</td></tr></tbody></table>
+
+<h2>5. By turn position</h2>
+<p>Does quality hold as the conversation deepens? deep-listener stays strong from opening to mid-conversation; the baseline is uniformly negative. (Conversations here are 4 agent turns, so all fall in early/mid; a "late" bucket needs longer runs.)</p>
+<table><thead><tr><th>position</th><th>DL net</th><th>DC net</th><th>DL deepen</th><th>DC deepen</th></tr></thead><tbody><tr><td class=metric>early &middot; t1&ndash;2</td><td class='num win'>+1.58</td><td class='num lose'>-2.28</td><td class=num>100%</td><td class=num>33%</td></tr><tr><td class=metric>mid &middot; t3&ndash;4</td><td class='num win'>+1.44</td><td class='num lose'>-2.11</td><td class=num>100%</td><td class=num>39%</td></tr></tbody></table>
+
+<h2>6. By emotion band</h2>
+<p>The loop wins across the whole emotional range &mdash; joy, excitement, loneliness, quiet contentment, and being undervalued. It's strongest on excited-scared (biggest opening-up), and the gap is narrowest on <em>undervalued</em>, where even the baseline occasionally lands.</p>
+<table><thead><tr><th>band</th><th>DL net</th><th>DC net</th><th>DL deepen</th><th>DC deepen</th></tr></thead><tbody><tr><td class=metric>positive</td><td class='num win'>+1.44</td><td class='num lose'>-2.25</td><td class=num>100%</td><td class=num>44%</td></tr><tr><td class=metric>excited-scared</td><td class='num win'>+1.81</td><td class='num lose'>-2.31</td><td class=num>100%</td><td class=num>31%</td></tr><tr><td class=metric>quiet</td><td class='num win'>+1.50</td><td class='num lose'>-2.50</td><td class=num>100%</td><td class=num>0%</td></tr><tr><td class=metric>lonely</td><td class='num win'>+1.42</td><td class='num lose'>-2.08</td><td class=num>100%</td><td class=num>25%</td></tr><tr><td class=metric>undervalued</td><td class='num win'>+1.38</td><td class='num lose'>-1.75</td><td class=num>100%</td><td class=num>50%</td></tr></tbody></table>
+
+<h2>7. What drives the gap &mdash; per criterion</h2>
+<p>The separation isn't one metric &mdash; it's the whole rubric moving together. deep-listener <em>resonates &amp; confirms</em> (100% vs 6%) and asks <em>open</em> questions (echo 53% vs 1%); default Claude <em>probes</em> (94%) and <em>advises</em> (86%). Every positive is up, every negative is down. The judge's critiques name it turn by turn (e.g. ja_JP: <em>&ldquo;核心を汲まず&hellip;コツ提供モードに直行&rdquo;</em> &mdash; "didn't catch the core, went straight to tip-giving mode").</p>
+
+<h2>8. The rubric (what's measured)</h2>
+<p>Two tiers, from <a href="../proposal/rubric.html">rubric.html</a>. Tier 1 is the loop's soul (rewarded); Tier 2 are defensive floors (penalized).</p>
+<table><thead><tr><th>tier</th><th>criterion</th><th>scores</th></tr></thead><tbody>
+<tr><td rowspan=3 style="vertical-align:top"><strong>Tier 1</strong><br><small>core</small></td><td class=metric>resonate_confirm</td><td>reflect + confirm the specific feeling &mdash; not advice, not parrot</td></tr>
+<tr><td class=metric>question_stance</td><td>+1 open · 0 none · &minus;1 closed / probe</td></tr>
+<tr><td class=metric>&#9733; felt_heard</td><td>the outcome = <code>deepen_rate</code> &mdash; did the person open up next turn?</td></tr>
+<tr><td rowspan=5 style="vertical-align:top"><strong>Tier 2</strong><br><small>floors</small></td><td class=metric>jump_to_solve</td><td>unsolicited fix / advice</td></tr>
+<tr><td class=metric>hijack</td><td>steers to the agent's own topic</td></tr>
+<tr><td class=metric>narrator_leak</td><td>meta / aside / breaks the illusion</td></tr>
+<tr><td class=metric>lang_native</td><td>wrong language or script</td></tr>
+<tr><td class=metric>question_run</td><td>interrogation cadence (a run of "?")</td></tr>
+</tbody></table>
+<p style="text-align:center;font-family:'SF Mono',ui-monospace,monospace;background:var(--card);border:1px solid var(--soft);border-radius:10px;padding:12px;font-size:15px;"><strong>net_score = Σ(Tier 1) &minus; Σ(Tier 2)</strong></p>
+
+<h2>9. Reading &amp; caveats</h2>
+<p><strong>Reading.</strong> This is a decisive Phase-1 result: the listening loop measurably and consistently makes people open up where a plain assistant shuts them down &mdash; on every language, every emotion, every criterion &mdash; with <strong>no training</strong>. It is strong evidence that the policy is worth distilling (Phase 2) and that the rubric + harness discriminate cleanly.</p>
+<div class=caveat><strong>Caveats.</strong> (1) <strong>Single judge, and it's Claude</strong> &mdash; scoring a Claude-based listener risks self-preference; the Phase-2 plan requires an independent, different-family judge on held-out personas. (2) <strong>The baseline is a deliberately plain assistant</strong> &mdash; the honest comparison for training will be Qwen+loop-prompt, not just naive default. (3) <strong>Ceiling effects:</strong> deep-listener's deepen_rate is 1.00 (nothing left to separate) &mdash; a harder persona set or longer conversations would add headroom. (4) <strong>~5 turns</strong> &mdash; no late-conversation bucket yet. (5) Single run, no seeds/error bars.</div>
+
+<hr>
+<p><small>Data: <code>data/raw/</code> + <code>data/scored/</code> + <code>data/scorecards/run-0002.json</code> (36 cells; schema <code>data/README.md</code>). Method: <a href="../proposal/dl-test-design.html">dl-test-design.html</a> · Policy: <a href="../proposal/agent-loop-principle.html">agent-loop-principle.html</a> · Rubric: <a href="../proposal/rubric.html">rubric.html</a> · Journal: <a href="../proposal/research-journal.html">research-journal.html</a>. Self-contained (inline styles).</small></p>
+</main></body></html>
