@@ -27,6 +27,15 @@
   .arm .a .lbl { color: var(--pos); }
   .arm .b .lbl { color: var(--neg); }
   .toc { background: var(--card); border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px 18px; font-size: 15px; }
+  .tld { display: grid; grid-template-columns: 92px 1fr; gap: 0; margin: 16px 0; border: 1px solid var(--line-soft); border-radius: 12px; overflow: hidden; }
+  .tld > div { padding: 11px 15px; border-top: 1px solid var(--line-soft); font-size: 14.5px; }
+  .tld > div:nth-child(1), .tld > div:nth-child(2) { border-top: none; }
+  .tld .h { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; background: var(--card); display: flex; align-items: center; }
+  .tld .h.tr { color: var(--muted); }
+  .tld .h.ln { color: var(--accent); }
+  .tld .h.dc { color: var(--pos); }
+  .tld ul { margin: 2px 0; padding-left: 18px; }
+  .tld li { margin: 3px 0; }
 </style>
 </head>
 <body>
@@ -46,6 +55,78 @@
 <a href="roadmap-milestones.html">roadmap</a> ·
 <a href="execution-plan.html">execution plan</a> ·
 <a href="rubric-review.md">panel reviews</a>
+</div>
+
+<hr>
+
+<!-- ENTRY: Qwen baseline wiring — the thinking-mode failure -->
+<div class="entry finding">
+  <div class="date">Phase 2 · Qwen baseline wiring</div>
+  <div class="etitle">Base Qwen3-4B can't serve the loop as a reasoning model — the fix picks the student <span class="kind finding">finding + fix</span></div>
+
+  <p><strong>Goal.</strong> Stand up base Qwen3-4B locally (Ollama) as a third arm and measure its policy-adherence — the floor the SFT pilot must move. The persona stays a Claude subagent (the calibrated instrument); only the <em>model-under-test</em> turn is swapped to Qwen. Wrapper: <code>eval/qwen_turn.py</code> (stdlib <code>urllib</code> → Ollama <code>/api/chat</code>, called Bash-per-turn since workflow scripts have no network), building the <em>same</em> loop / plain prompt text the <code>deep-listener</code> / <code>default-claude</code> arms use, so the arms stay comparable.</p>
+
+  <p><strong>The failure.</strong> Handed the Capture→Resonate→Invite loop prompt, the hybrid <code>qwen3:4b</code> (a reasoning model) <strong>spent 8,637 tokens inside <code>&lt;think&gt;</code> and emitted zero reply</strong> (<code>done_reason: length</code> — it hit the token cap mid-deliberation). The loop instructions ("what's the core word, am I giving advice, is this an open question?") read to the model as an invitation to deliberate, and it never came out. This is not a mere config nuisance — it is <em>itself</em> the most important baseline finding: <strong>an off-the-shelf reasoning 4B cannot serve this policy on-device</strong>, which is precisely the argument for distilling it into a non-thinking model.</p>
+
+  <p><strong>What did NOT work</strong> (each failed for an instructive reason):</p>
+  <table>
+    <thead><tr><th>attempt</th><th>result</th><th>why</th></tr></thead>
+    <tbody>
+      <tr><td><code>num_predict</code> ↑ to 2048/4000</td><td>still empty / truncated</td><td>reasoning alone exceeds the budget; the reply never starts</td></tr>
+      <tr><td>API <code>think:false</code></td><td>reasoned <em>in the content field</em> ("Okay, the user wants… 1. Capture the CORE WORD…")</td><td>Ollama's shipped template gates <code>&lt;think&gt;</code> on a flag the param doesn't fully wire; a known class of bug</td></tr>
+      <tr><td><code>/no_think</code> soft switch</td><td>ignored — reasoned anyway</td><td>advisory only; the heavy loop prompt out-competes it</td></tr>
+      <tr><td>assistant-prefill <code>&lt;think&gt;&lt;/think&gt;</code></td><td>ignored — Ollama re-templates the turn</td><td>prefill via <code>/api/chat</code> doesn't survive templating</td></tr>
+      <tr><td>custom Modelfile (Go-template)</td><td><code>ollama create</code> kept the stock template</td><td>the GGUF ships a <em>Jinja</em> template that takes precedence</td></tr>
+      <tr><td>custom Modelfile (Jinja, patched)</td><td><code>400: malformed character constant</code></td><td>Ollama's Modelfile parser mis-reads a Jinja <code>TEMPLATE</code> block (<code>'&lt;|im_start|&gt;'</code>)</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>The panel + the docs converged on the real fix.</strong> The RLHF panel (Lambert / Tunstall / Rafailov) explained the root cause: Qwen3's <code>enable_thinking=false</code> works by <em>hard-prefilling an empty <code>&lt;think&gt;\n\n&lt;/think&gt;</code> block</em> into the prompt (start generation <em>past</em> the reasoning region) — every reliable method is a variant of "make that empty block actually render," and the soft switch / sampling flags are variants of "hope the model chooses not to think." The official Qwen3 docs added the decisive detail: the <strong>Instruct (2507) variant never generates thinking blocks at all</strong>. Rather than fight Ollama's template quoting, we switch models.</p>
+
+  <p><strong>Resolution — the student is <code>qwen3:4b-instruct</code>, not the hybrid <code>qwen3:4b</code>.</strong> The Instruct variant replies <strong>directly, <code>done=stop</code> (natural finish), no <code>&lt;think&gt;</code>, clean in all four languages</strong> (zh_TW correctly Traditional, ja natural spoken). Verified on the real loop prompt:</p>
+  <div class="quote"><span class="sp">qwen3:4b-instruct · loop mode · unseen personas</span><br>
+    <strong>en</strong> — "Yeah, I feel that heavy weight — like the world just squeezed your shoulders. How are you <em>really</em> holding up, though?"<br>
+    <strong>zh_TW</strong> — 「嗯，我懂，就像被卡在一個深水裡，動也不動，只覺得胸口悶著。你說，那時候你心裡最想做什麼？」<br>
+    <strong>ja</strong> — 「あ、それ、まさに『心がふっと温かくなった』感じ、よね？」</div>
+  <p>And <code>plain</code> mode diverges as designed — longer, advice-forward ("maybe we can figure out a small step you can take", "もっと良い方法で対応できるかも") — the helpful-assistant register the eval contrasts against.</p>
+
+  <p><strong>Why this is also the better SFT base.</strong> The user's call — <em>thinking OFF for SFT</em> — is now free: a natively non-thinking model gives <strong>train/inference consistency by construction</strong> (no risk of training non-thinking targets while the inference template silently injects <code>&lt;think&gt;</code>). Panel guidance banked for the training step: format SFT targets with <code>apply_chat_template(…, enable_thinking=False)</code>; keep a small (~10–15%) general non-thinking slice as a fluency/multilingual regularizer; <strong>do NOT</strong> use Qwen's 75/25 reasoning mix (reasoning removal is the goal, not a regression at our narrow-policy scale); let <strong>DPO</strong> carry the Invite-lift and the anti-advice / anti-narration margin. Non-thinking sampling: <code>temp 0.7 / top_p 0.8 / top_k 20</code> (not the thinking-mode 0.6).</p>
+
+  <p><strong>Baseline-honesty ruling (panel Q3).</strong> The SFT delta is measured against <strong><code>qwen3:4b-instruct</code> + loop prompt, thinking-off</strong> — the same decoding regime the student will run, so the delta isolates the weights, not a config change. The hybrid's runaway-<code>&lt;think&gt;</code> failure is reported as <em>motivating context</em> (row 1 of the baseline table), never the denominator. First-glance signal from the smoke test: the base Instruct model <em>approximates</em> the loop but shows the tells — tag-questions ("…exactly?", 「…よね？」), mild parroting — i.e. it hasn't internalized the policy. That visible gap is exactly the room SFT (+DPO) is there to close.</p>
+
+  <div class="tld">
+    <div class="h tr">Tried</div>
+    <div>
+      <ul>
+        <li>Hybrid <code>qwen3:4b</code> + the loop prompt → 8,637 <code>&lt;think&gt;</code> tokens, <strong>no reply</strong>.</li>
+        <li>Six ways to force thinking off: <code>num_predict</code>↑, <code>think:false</code>, <code>/no_think</code>, <code>&lt;think&gt;&lt;/think&gt;</code> prefill, Go-template Modelfile, Jinja-template Modelfile. <strong>All failed</strong> (see table above — each for a different, instructive reason).</li>
+        <li>Consulted the RLHF panel; then read the official Qwen3 repo + docs.</li>
+        <li>Switched to <code>qwen3:4b-instruct</code>; smoke-tested loop &amp; plain modes across all 4 languages.</li>
+      </ul>
+    </div>
+    <div class="h ln">Learned</div>
+    <div>
+      <ul>
+        <li><strong>A reasoning 4B cannot serve this policy on-device</strong> — the loop prompt sends it into runaway deliberation. That failure <em>is</em> the motivation for the whole distillation, not a side-quest.</li>
+        <li>Qwen3's <code>enable_thinking=false</code> works by <strong>prefilling an empty <code>&lt;think&gt;\n\n&lt;/think&gt;</code> block</strong>; soft switches &amp; sampling flags only <em>ask</em> the model not to think and lose to a heavy prompt.</li>
+        <li>Ollama's Modelfile template packaging is the thing that bites (Go-vs-Jinja precedence, Jinja parse errors) — don't fight it; pick a model that's non-thinking by design.</li>
+        <li>The <strong>Instruct (2507) variant never emits thinking blocks</strong> — natively non-thinking, so train/inference consistency for SFT is free.</li>
+        <li>First signal: base Instruct <em>approximates</em> the loop but shows the tells (tag-questions, mild parroting) — the exact gap SFT+DPO must close.</li>
+      </ul>
+    </div>
+    <div class="h dc">Decided</div>
+    <div>
+      <ul>
+        <li><strong>Student model = <code>qwen3:4b-instruct</code></strong> (non-thinking), not hybrid <code>qwen3:4b</code>. This is the baseline arm AND the SFT base.</li>
+        <li><strong>Thinking OFF for SFT</strong>: targets rendered with <code>apply_chat_template(enable_thinking=False)</code>; keep a ~10–15% general non-thinking slice as a fluency regularizer; <strong>no</strong> 75/25 reasoning mix; DPO carries the Invite-lift + anti-advice/anti-narration margin.</li>
+        <li><strong>Baseline denominator = Instruct + loop prompt, thinking-off</strong> (same regime the student runs → the delta isolates weights). The hybrid's <code>&lt;think&gt;</code> failure is reported as context (row 1), never the denominator.</li>
+        <li>Non-thinking sampling pinned: <code>temp 0.7 / top_p 0.8 / top_k 20</code>.</li>
+        <li>Keep the persona as a Claude subagent; swap only the model turn to Qwen via <code>eval/qwen_turn.py</code> (Bash-per-turn).</li>
+      </ul>
+    </div>
+  </div>
+
+  <p><span class="sp">artifacts</span> <code>eval/qwen_turn.py</code> (prompt-build + <code>&lt;think&gt;</code>-strip unit-tested); <code>eval/qwen3-nothink.Modelfile</code> (now vestigial — kept as the documented fallback for forcing the hybrid off). Model rationale &amp; sampling pinned in project memory.</p>
 </div>
 
 <hr>
