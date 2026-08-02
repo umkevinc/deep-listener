@@ -146,3 +146,12 @@ One conversation per (persona × model) is a single noisy sample; persona and mo
 are both stochastic. Run each cell twice; show variance; trust results that hold
 across both. run-0006 = sample 1; run-0007 = same 36 cells = sample 2; report
 combines them.
+
+## Scaling — batching makes the harness the SFT data generator
+
+The 1000-agent cap is per workflow run, so the harness now takes args={batch,nBatches}
+to slice a sweep across separate workflow launches (each a fresh budget). This is not
+just a run-0007 fix — it's what lets the SAME harness scale to the Phase-2 SFT corpus:
+~10k conversations (~100 personas × replication × models) ≈ ~300k agent calls, run as
+N batches and merged. The eval that PROVES the policy (Phase 1) becomes the generator
+that produces the data to COMPRESS it (Phase 2), at volume.
