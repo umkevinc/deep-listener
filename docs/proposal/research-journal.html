@@ -59,6 +59,78 @@
 
 <hr>
 
+<!-- ENTRY: the base-Qwen baseline result -->
+<div class="entry win">
+  <div class="date">Phase 2 · baseline result</div>
+  <div class="etitle">The starting line: base Qwen3-4B + the loop prompt already beats plain Claude <span class="kind win">result</span></div>
+
+  <p>The Phase-2 baseline (pilot step 2): 12 held-out personas × 4 arms, scored on the same adherence rubric as run-0007. <strong>Base Qwen3-4B is <code>qwen3:4b-instruct</code></strong> (non-thinking), given the same loop / plain prompt text as the Claude arms. 47/48 cells scored (one straggler hung the run — see caveat).</p>
+
+  <table>
+    <thead><tr><th>arm</th><th>adherent_rate</th><th>adh (0&ndash;3)</th><th>advice</th><th>probe</th><th>narrator</th><th>felt_heard</th><th>role</th></tr></thead>
+    <tbody>
+      <tr><td><strong>deep-listener</strong></td><td><strong>0.799</strong></td><td>2.27</td><td>0.03</td><td>0.03</td><td>0.01</td><td>3.0</td><td>teacher / <strong>ceiling</strong></td></tr>
+      <tr style="background:var(--ver-bg)"><td><strong>qwen-loop</strong></td><td><strong>0.466</strong></td><td>1.73</td><td>0.03</td><td>0.19</td><td>0.05</td><td>1.83</td><td><strong>base student — the SFT target line</strong></td></tr>
+      <tr><td>default-claude</td><td>0.348</td><td>1.46</td><td>0.30</td><td>0.31</td><td>0.00</td><td>2.17</td><td>plain-Claude floor</td></tr>
+      <tr><td>qwen-plain</td><td>0.018</td><td>0.71</td><td>0.50</td><td>0.38</td><td>0.04</td><td>0.82</td><td>Qwen, no loop (context)</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>★ Finding 1 — a 4B with the loop prompt (0.47) out-adheres a frontier model without it (0.35).</strong> The listening policy lives substantially <em>in the prompt</em>, and a small model can already execute much of it from instructions alone. The student is not starting from zero — it starts <em>above</em> plain Claude. This is the single most encouraging number for the whole distillation thesis.</p>
+
+  <p><strong>★ Finding 2 — the loop is doing the work, provably (qwen-plain = 0.018).</strong> Qwen with <em>no</em> loop prompt is near-zero adherent and advises 50% of turns — <em>worse</em> than plain Claude. The entire <strong>0.02 → 0.47 jump is caused by the loop prompt</strong> on the identical model. A clean causal read of the loop's value, isolated on the weakest arm.</p>
+
+  <p><strong>★ Finding 3 — Qwen's gap is <em>probe</em>, not advice — which reshapes the SFT data focus.</strong> Look at <em>where</em> qwen-loop loses to the teacher:</p>
+  <div class="arm">
+    <div class="col a"><span class="lbl">✓ already solved by the prompt</span> <strong>advice 0.03</strong> — identical to the teacher (0.03). The loop prompt fully suppresses unsolicited advice, even on a 4B.</div>
+    <div class="col b"><span class="lbl">✗ the real gap</span> <strong>probe 0.19</strong> vs teacher 0.03. Qwen resonates, then asks a <em>closed / fact</em> question instead of an open move. It reflects but interrogates.</div>
+  </div>
+  <p>So <strong>SFT's main job is converting probes → open moves</strong>, not killing advice. That's a narrower, more tractable target than "teach the whole policy" — and it matches the smoke-test tell (tag-questions, "…exactly?"). DPO later sharpens the residual.</p>
+
+  <p><strong>★ Finding 4 — Qwen-loop is WEAKEST in English, strongest in CJK</strong> (inverting the usual assumption):</p>
+  <table>
+    <thead><tr><th>adherent_rate by lang</th><th>en_US</th><th>zh_CN</th><th>zh_TW</th><th>ja_JP</th></tr></thead>
+    <tbody>
+      <tr><td>qwen-loop (base student)</td><td><strong>0.14</strong></td><td>0.39</td><td>0.67</td><td>0.67</td></tr>
+      <tr><td>deep-listener (teacher)</td><td>0.84</td><td>0.73</td><td>0.80</td><td>0.82</td></tr>
+    </tbody>
+  </table>
+  <p>In English the base model reverts hardest to the assistant reflex (probe/fill); in Japanese &amp; Traditional Chinese it stays closer to the listening register. The SFT corpus should <strong>weight English more heavily</strong> — the biggest lift is there, and the teacher shows the ceiling is reachable (0.84 en). A per-language SFT target, not a single global one.</p>
+
+  <p><strong>★ Finding 5 — the held-out set is validated.</strong> deep-listener 0.80 / default-claude 0.35 on the 12 <em>unseen</em> personas reproduces the Phase-1 gap tightly — the rubric and the freshly-frozen held-out personas generalize, so downstream SFT deltas measured on them are trustworthy.</p>
+
+  <div class="quote" style="border-left:4px solid var(--accent);">
+    <span class="sp">what the pilot must now prove</span><br>
+    Move qwen-loop <strong>0.466 → ≥0.50</strong> adherent (greenlight bar) toward the teacher's <strong>0.80</strong>, primarily by <strong>cutting probe 0.19 → ~0.03</strong>, with the largest gains in <strong>English</strong>. Base-Qwen already sits <em>just under</em> the greenlight bar, so SFT needs a modest, well-targeted lift — not a miracle.
+  </div>
+
+  <p><strong>Caveat — harness straggler.</strong> The workflow hung on its final barrier: one Qwen cell (<code>made-a-mistake:qwen-plain</code>) died without returning, and <code>pipeline()</code> waited on it indefinitely. Aggregates are from the 47/48 genuinely-judged cells (qwen-plain n=11), so they stand — but the harness needs a <strong>per-cell timeout / failure-drop</strong> so one dead straggler can't stall the run. Fix before the SFT-eval re-run. Scorecard: <code>data/scorecards/baseline-qwen.json</code>.</p>
+
+  <div class="tld">
+    <div class="h tr">Tried</div>
+    <div><ul>
+      <li>Ran 12 held-out × 4 arms (deep-listener, qwen-loop, qwen-plain, default-claude) through the two-agent loop + adherence judge; Qwen via local <code>qwen3:4b-instruct</code>.</li>
+    </ul></div>
+    <div class="h ln">Learned</div>
+    <div><ul>
+      <li><strong>Loop prompt alone lifts a 4B above plain Claude</strong> (0.47 &gt; 0.35); the policy is largely prompt-portable.</li>
+      <li><strong>The loop causes it</strong>: qwen-plain (no loop) = 0.02 adherent, 0.50 advice.</li>
+      <li><strong>Qwen's failure is probe (0.19), not advice (0.03)</strong> — advice is already teacher-level.</li>
+      <li><strong>English is the weak spot (0.14)</strong>, CJK is strong (0.67) — opposite of the naive expectation.</li>
+      <li>Held-out set reproduces the Phase-1 teacher/floor gap → trustworthy for SFT deltas.</li>
+    </ul></div>
+    <div class="h dc">Decided</div>
+    <div><ul>
+      <li><strong>Baseline denominator locked</strong>: qwen-loop 0.466 adherent (thinking-off, same rubric) is the number SFT must move.</li>
+      <li><strong>SFT data focus = probe→open-move conversion</strong>, English-weighted; don't spend the corpus on advice (already solved).</li>
+      <li>Base-Qwen (0.466) is <em>just under</em> the greenlight bar (0.50) → the pilot target is modest and well-scoped.</li>
+      <li>Fix the harness straggler timeout before the SFT-eval re-run.</li>
+    </ul></div>
+  </div>
+</div>
+
+<hr>
+
 <!-- ENTRY: Qwen baseline wiring — the thinking-mode failure -->
 <div class="entry finding">
   <div class="date">Phase 2 · Qwen baseline wiring</div>
