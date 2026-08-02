@@ -48,14 +48,14 @@ Full detail + the smoke-test in <a href="qwen-baseline-plan.html">qwen-baseline-
 </ul>
 <p class="panel"><span class="who">Why not bigger</span> A narrow policy shows up on a 4B at 500–1,000 target turns, not tens of thousands (Lambert). The full corpus is a different animal — 10–20× this, with the ~100-persona diversity expansion — and comes only if the pilot greenlights.</p>
 
-<h2>2. Personas — expand held-out 4 → 8, keep 18 train</h2>
+<h2>2. Personas — expand held-out 4 → 12, keep 18 train</h2>
 <ul>
   <li><strong>Train: keep 18.</strong> Sufficient to prove absorption; expanding train adds cost without changing the pilot's yes/no.</li>
-  <li><strong>Held-out: expand 4 → 8</strong> genuinely novel personas (new trait × scenario × language × emotion combos — <em>not</em> re-mixes of train seeds), hand-written, then <strong>frozen</strong> (never used for generation). <em>This is the one non-negotiable pre-pilot change:</em> 4 held-out is too thin — one lucky persona swings the whole number (Steinhardt).</li>
+  <li><strong>Held-out: expanded 4 → 12</strong> genuinely novel personas (new trait × scenario × language × emotion combos — <em>not</em> re-mixes of train seeds), hand-written, then <strong>frozen</strong> (never used for generation). <em>This was the one non-negotiable pre-pilot change:</em> 4 held-out is too thin — one lucky persona swings the whole number (Steinhardt). Went to 12 rather than the minimum 8 for a thicker signal, <strong>balanced 3 per language</strong> (en_US / zh_CN / zh_TW / ja_JP) and spanning a wider emotion range including a novel <em>guilt/shame</em> band. Frozen in <code>data/splits/personas.json</code> (schema_version 2 — bumping it invalidates prior training-run reproducibility, as noted in the file). <span class="kpi">DONE.</span></li>
   <li><strong>Defer</strong> the ~100-combinatorial-persona diversity fix to the <em>full run</em>, not the pilot.</li>
 </ul>
 
-<h2>3. Success criteria — on the 8 held-out, read as DELTAS</h2>
+<h2>3. Success criteria — on the 12 held-out, read as DELTAS</h2>
 <p>Because the judge is Claude scoring Claude, <strong>do not read absolute adherence as truth — read the delta</strong> base-Qwen → SFT-Qwen (judged identically, so the bias cancels). Criteria are held-out-specific and violation-gated (violations are the least-gameable signal — a memorizer keeps the openers but leaks advice/probe on unseen scenarios).</p>
 
 <div class="green">
@@ -77,16 +77,16 @@ Full detail + the smoke-test in <a href="qwen-baseline-plan.html">qwen-baseline-
 <p>Middle zone (0.40–0.50): iterate on data balance / epoch before committing. And diagnose the failure mode explicitly — <em>"policy didn't transfer"</em> (held-out flat) vs. <em>"transferred but overfit"</em> (train high, held-out low) demand opposite fixes (more/better data vs. regularize + diversify).</p>
 
 <h2>4. Ordered steps</h2>
-<div class="step"><p><span class="n">1</span><strong>Expand held-out personas 4 → 8</strong> (novel combos); freeze them.</p></div>
-<div class="step"><p><span class="n">2</span><strong>Baseline base-Qwen3-4B</strong> adherence on the 8 held-out (the floor) and <strong>re-confirm teacher</strong> adherence on the same 8 (the ceiling). Report both <em>before</em> any training. <span class="who">← the Qwen-baseline-plan doc is this step</span></p></div>
+<div class="step"><p><span class="n">1</span><strong>Expand held-out personas 4 → 12</strong> (novel combos, 3/lang); freeze them. <span class="kpi">✓ done — <code>personas.json</code> schema_version 2.</span></p></div>
+<div class="step"><p><span class="n">2</span><strong>Baseline base-Qwen3-4B</strong> adherence on the 12 held-out (the floor) and <strong>re-confirm teacher</strong> adherence on the same 12 (the ceiling). Report both <em>before</em> any training. <span class="who">← the Qwen-baseline-plan doc is this step</span></p></div>
 <div class="step"><p><span class="n">3</span><strong>Generate ~150 teacher conversations</strong> on the 18 train personas via the harness (batched ≤1000 calls/run).</p></div>
 <div class="step"><p><span class="n">4</span><strong>Judge + gate</strong> (adherence ≥2, violations 0); balance / cap / dedup to the ~800–1,000-turn pilot corpus; carve the 10% train-side val slice.</p></div>
 <div class="step"><p><span class="n">5</span><strong>SFT Qwen3-4B</strong>: 3 epochs max, LR ~1e-5; pick the epoch by the val slice, not train loss. QLoRA on the 4090.</p></div>
-<div class="step"><p><span class="n">6</span><strong>Evaluate SFT-Qwen on the 8 held-out</strong>, same judge, same harness; compute deltas vs. the base-Qwen floor.</p></div>
+<div class="step"><p><span class="n">6</span><strong>Evaluate SFT-Qwen on the 12 held-out</strong>, same judge, same harness; compute deltas vs. the base-Qwen floor.</p></div>
 <div class="step"><p><span class="n">7</span><strong>Decide</strong> against greenlight/stop; diagnose failure mode if it stops; then scale to the full corpus (10–20×, full persona-diversity expansion) or fix and re-pilot.</p></div>
 
 <h2>One-line verdict</h2>
-<p style="font-size:18px"><strong>Pilot = ~150 conversations → ~800–1,000 gated turns; keep 18 train / expand held-out to 8; greenlight at held-out adherent ≥0.50 with violations ≤0.06 and a ≤0.15 train/held-out gap — but only after baselining base-Qwen so you read the delta, not Claude's opinion of itself.</strong></p>
+<p style="font-size:18px"><strong>Pilot = ~150 conversations → ~800–1,000 gated turns; keep 18 train / expand held-out to 12; greenlight at held-out adherent ≥0.50 with violations ≤0.06 and a ≤0.15 train/held-out gap — but only after baselining base-Qwen so you read the delta, not Claude's opinion of itself.</strong></p>
 
 <hr>
 <p><small>Prereq: <a href="qwen-baseline-plan.html">qwen-baseline-plan.html</a> (step 2). Rubric: <a href="rubric.html">rubric.html</a> (the adherence gate). Harness / data generator: <code>eval/dl-sweep-full.workflow.js</code>. Phase-1 evidence: <a href="../research/run-0007-adherence-replicated.html">run-0007 report</a>. Panel review basis: the triple-replicated result + real 69.5% SFT-target yield.</small></p>

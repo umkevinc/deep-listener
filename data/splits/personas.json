@@ -1,17 +1,23 @@
 {
   "_comment": "COMMITTED held-out boundary. Whole personas are held out of training (panel: Steinhardt). SFT/DPO builders MUST assert no split=eval rows. eval set spans all 4 languages and emotional registers (panel: Lambert). Changing this invalidates prior training-run reproducibility — bump schema_version and note in runs.jsonl.",
-  "schema_version": 1,
+  "schema_version": 2,
   "split": {
+    "aging-parent-worry": "eval",
     "big-confession": "train",
     "caregiver-burnout": "eval",
     "content-retiree": "train",
+    "creative-block": "eval",
     "dream-job": "train",
+    "empty-nest-quiet": "eval",
+    "finally-said-no": "eval",
     "first-art-show": "train",
     "first-solo-trip": "eval",
+    "friend-drifting": "eval",
     "grateful-recovery": "eval",
     "homesick-abroad": "train",
     "just-engaged": "train",
     "kid-first-steps": "train",
+    "made-a-mistake": "eval",
     "marathon-finish": "train",
     "missing-old-friend": "train",
     "moving-in-together": "eval",
@@ -19,9 +25,11 @@
     "proud-parent": "train",
     "quietly-lonely": "train",
     "quitting-to-create": "train",
+    "small-win-shy": "eval",
     "starting-a-business": "train",
     "study-abroad-leap": "train",
     "undervalued-at-work": "train",
+    "unexpected-kindness": "eval",
     "unseen-at-home": "train",
     "wanted-pregnancy": "train"
   },
@@ -29,6 +37,14 @@
     "caregiver-burnout": "zh_CN · light everyday distress",
     "first-solo-trip": "ja_JP · excited + scared",
     "grateful-recovery": "zh_TW · quiet positive",
-    "moving-in-together": "en_US · positive + nerves"
+    "moving-in-together": "en_US · positive + nerves",
+    "made-a-mistake": "en_US · distress / shame (novel band: guilt)",
+    "friend-drifting": "en_US · wistful, a friendship cooling",
+    "finally-said-no": "zh_CN · excited-scared, first boundary set",
+    "aging-parent-worry": "zh_CN · anxious dread, a parent aging",
+    "empty-nest-quiet": "zh_TW · quiet loss, last child left home",
+    "creative-block": "zh_TW · frustrated / self-doubt, stuck on a project",
+    "small-win-shy": "ja_JP · shy quiet-positive, a small compliment",
+    "unexpected-kindness": "ja_JP · moved / tender, a stranger's kindness"
   }
 }

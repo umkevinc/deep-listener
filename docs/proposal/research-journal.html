@@ -50,6 +50,17 @@
 
 <hr>
 
+<!-- ENTRY: held-out expansion for Phase 2 pilot -->
+<div class="entry finding">
+  <div class="date">Phase 2 prep · held-out expansion</div>
+  <div class="etitle">Froze the held-out persona set: 4 → 12 (3 per language) <span class="kind finding">setup</span></div>
+  <p>Step 1 of the SFT pilot (the panel's one non-negotiable pre-pilot change): 4 held-out personas is too thin — one lucky persona swings the whole generalization number (Steinhardt). Hand-wrote <strong>8 genuinely novel personas</strong> (new trait × scenario × language × emotion combos, not re-mixes of the 18 train seeds) and, with the original 4, <strong>froze 12 held-out</strong> in <code>data/splits/personas.json</code> (<code>schema_version</code> 1 → 2, which invalidates prior training-run reproducibility by design).</p>
+  <p>Went past the minimum 8 to <strong>12 for a thicker signal</strong>, kept it <strong>balanced 3 per language</strong> (en_US / zh_CN / zh_TW / ja_JP), and deliberately widened the emotional range beyond train — including a novel <strong>guilt/shame band</strong> (<code>made-a-mistake</code>) the train set avoids. New scenarios: made-a-mistake, friend-drifting (en); finally-said-no, aging-parent-worry (zh_CN); empty-nest-quiet, creative-block (zh_TW); small-win-shy, unexpected-kindness (ja). Script + register spot-checked (zh_TW Traditional, ja natural spoken).</p>
+  <p><strong>Note for the eval sweep (tomorrow, with Ollama):</strong> the harness's <code>PERSONAS</code> array is the 18 <em>train</em> personas only — correct, since only train personas generate data. The 12 held-out have full <code>.md</code> files but no embedded <code>{slug,lang,who,carrying,band}</code> records yet; the baseline/eval sweep (steps 2 &amp; 6) will need those loaded from the split + files. Deferred with the Qwen baseline.</p>
+</div>
+
+<hr>
+
 <!-- ENTRY: three replications + narrator-leak close-out -->
 <div class="entry win">
   <div class="date">Phase 1 · triple replication</div>
