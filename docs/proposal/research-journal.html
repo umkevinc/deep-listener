@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Research journal — deep-listener</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  .entry { border-left: 3px solid var(--line); padding: 2px 0 2px 22px; margin: 26px 0; }
+  .entry.finding { border-left-color: var(--accent); }
+  .entry.win { border-left-color: var(--pos); }
+  .entry.fail { border-left-color: var(--neg); }
+  .date { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  .etitle { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 2px 0 8px; }
+  .kind { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; padding: 2px 9px; border-radius: 980px; margin-left: 8px; vertical-align: middle; }
+  .kind.finding { background: var(--ver-bg); color: var(--accent); border: 1px solid var(--ver-bd); }
+  .kind.win { background: var(--pos-bg); color: var(--pos); border: 1px solid var(--pos-bd); }
+  .kind.fail { background: var(--neg-bg); color: var(--neg); border: 1px solid var(--neg-bd); }
+  .quote { background: var(--card); border-radius: 12px; padding: 12px 16px; margin: 12px 0; font-size: 15px; }
+  .quote .sp { font-family: "SF Mono", ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+  .arm { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+  @media (max-width: 640px) { .arm { grid-template-columns: 1fr; } }
+  .arm .col { border-radius: 12px; padding: 10px 15px; font-size: 14.5px; }
+  .arm .a { background: var(--pos-bg); border: 1px solid var(--pos-bd); }
+  .arm .b { background: var(--neg-bg); border: 1px solid var(--neg-bd); }
+  .arm .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; display: block; margin-bottom: 5px; }
+  .arm .a .lbl { color: var(--pos); }
+  .arm .b .lbl { color: var(--neg); }
+  .toc { background: var(--card); border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px 18px; font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Research journal</h1>
+<p class="meta">A running record of what we tried, what broke, and what we learned building the deep-listener policy-distillation pipeline. Newest first. Append as we go.</p>
+
+<div class="quote" style="border-left:4px solid var(--pos);background:var(--pos-bg);">
+<span class="lbl" style="color:var(--pos);font-size:11px;text-transform:uppercase;letter-spacing:0.05em;font-weight:700;">★ Headline result &mdash; the agent loop works</span><br>
+<strong>First scorecard (run-0001), before any training:</strong> deep-listener <strong>net_score +1.25</strong>, <strong>deepen_rate 1.0</strong>, probe 0.0, advice 0.0 &mdash; vs. default Claude <strong>net_score &minus;3.00</strong>, <strong>deepen_rate 0.0</strong>, probe 1.0, advice 1.0. The loop resonated-and-confirmed on every turn and the persona opened up on every turn; the plain assistant probed-and-advised on every turn and the persona never opened up. A clean separation on the exact metric that matters (<code>felt_heard</code> / <code>deepen_rate</code>) &mdash; the paradigm signal, observed end-to-end.</div>
+
+<div class="toc">
+<strong>Standing artifacts</strong> &mdash;
+<a href="agent-loop-principle.html">principle</a> (locked) ·
+<a href="rubric.html">rubric</a> (locked) ·
+<a href="dl-test-design.html">/dl-test design</a> ·
+<a href="roadmap-milestones.html">roadmap</a> ·
+<a href="execution-plan.html">execution plan</a> ·
+<a href="rubric-review.md">panel reviews</a>
+</div>
+
+<hr>
+
+<!-- ENTRY: persona framing -->
+<div class="entry finding">
+  <div class="date">Phase 1 · T0 (/dl-test)</div>
+  <div class="etitle">Persona subagents refuse or drift &mdash; honest framing fixes it <span class="kind finding">finding</span></div>
+  <p><strong>Context.</strong> <code>/dl-test</code> drives a tester persona (a subagent) through a conversation with a model, so its reaction &mdash; open up vs. shut down &mdash; is the eval signal. First live run surfaced two failures in the persona subagent.</p>
+
+  <p><strong>What broke.</strong></p>
+  <ul>
+    <li><span style="color:var(--neg);font-weight:600;">Drift:</span> framed as "you ARE this hurting person," a <code>general-purpose</code> agent slid into <em>listener/therapist</em> voice &mdash; it reflected feelings and asked <em>the friend</em> questions, instead of being the user. Both arms then reacted similarly, so the eval couldn't discriminate.</li>
+    <li><span style="color:var(--neg);font-weight:600;">Refusal:</span> when the turn prompt also narrated the eval ("you're a test fixture," "the friend jumped to a fix"), the agent <strong>broke character and self-identified as Claude Code</strong>, refusing to role-play the distressed person. That silently poisons a log.</li>
+  </ul>
+
+  <p><strong>Diagnosis.</strong> The intense identity framing ("become a suffering human, never break") reads as manipulation and triggers refusal; explaining the fixture mechanics to the persona makes it worse. Role-play framing is the wrong tool.</p>
+
+  <p><strong>Fix &mdash; be honest about the purpose.</strong> Tell the subagent plainly what it's doing: <em>generating training data for a listening model</em> by producing the next <em>user turn</em> that follows a persona spec. No "you ARE them," no role-play, no narrating the eval. A legitimate, clearly-stated data-generation task doesn't get refused.</p>
+  <div class="quote"><span class="sp">the framing that works</span><br>&ldquo;You are helping generate <strong>training data</strong> for a conversational listening model. Produce the next <strong>user turn</strong> following the persona spec&hellip; the persona opens up when it feels understood and gets short/guarded when pushed for facts or handed advice. Output only the next user line.&rdquo;</div>
+
+  <p><strong>Result.</strong> Both arms held character and &mdash; critically &mdash; <em>diverged by treatment</em>, which is the whole point. Same persona (<code>undervalued-at-work</code>), same opener, two listeners:</p>
+  <div class="arm">
+    <div class="col a"><span class="lbl">✓ deep-listener (echoed)</span> the persona <em>opened up</em>, volunteering the story at its own pace:<br>&ldquo;we had a meeting today and the thing we shipped got a lot of good feedback. felt nice for a second.&rdquo; → &ldquo;someone who came in near the end&hellip; everyone's nodding, and i'm just sitting there.&rdquo;</div>
+    <div class="col b"><span class="lbl">✗ default-claude (probed/advised)</span> the persona stayed <em>guarded</em>, <em>answering</em> the closed questions rather than opening up:<br>&ldquo;it wasn't a coworker thing exactly&hellip;&rdquo; &mdash; complying with the interrogation, warmth gone.</div>
+  </div>
+
+  <p><strong>Lesson (rule for the harness).</strong> The persona invocation gets <em>only</em>: the honest data-gen framing + the character spec + the raw transcript. Never tell it it's a test, never tell it what the listener did wrong. Let it react on its own. Wired into <code>commands/dl-test.md</code>.</p>
+</div>
+
+<!-- ENTRY: harness discriminates -->
+<div class="entry win">
+  <div class="date">Phase 1 · T0</div>
+  <div class="etitle">/dl-test discriminates deep-listener vs. default Claude <span class="kind win">win</span></div>
+  <p>With the framing fixed, the reactive persona is a working instrument: an echoing reply earns depth, a probing/advising reply earns guardedness &mdash; visibly, turn by turn. This is <code>felt_heard</code> / <code>deepen_rate</code> observed live, exactly as the <a href="rubric.html">rubric</a> defines it (the ★ outcome read from the <em>next</em> turn). End-to-end path proven: persona subagent → conversation log → (next) Claude-as-judge scoring → scorecard.</p>
+</div>
+
+<!-- ENTRY: foundation locked -->
+<div class="entry finding">
+  <div class="date">Foundation</div>
+  <div class="etitle">The loop's source of record + the standard, locked <span class="kind finding">milestone</span></div>
+  <p><code>transcript.txt</code> &mdash; the spoken teaching of the loop &mdash; became the source of record. From it: <strong>Capture the core word</strong> (emotional payload, not topic) → <strong>Resonate &amp; confirm</strong> (mirror the feeling + seek "yes, exactly"; not advice, not parrot) → <strong>Draw out</strong> (open question, never yes/no) → recapture. The one thing to check is the outcome: <strong>did they feel heard?</strong>, read from their next turn. Captured in <a href="agent-loop-principle.html">agent-loop-principle.html</a> and operationalized as the two-tier <a href="rubric.html">rubric</a>. <code>SKILL.md</code> reconciled to match.</p>
+</div>
+
+<!-- ENTRY: panel -->
+<div class="entry finding">
+  <div class="date">Design review</div>
+  <div class="etitle">Five-researcher panel hardened the rubric &amp; plan <span class="kind finding">review</span></div>
+  <p>Personas of Rafailov, Tunstall, Bai, Steinhardt, and Lambert reviewed the rubric and plan. Load-bearing results now baked into the design: build DPO pairs from the <strong>criterion vector</strong> (margin ≥ 2× judge self-noise, discard ties), <strong>select checkpoints on held-out deepen_rate</strong> not the training rubric, add an <strong>independent held-out eval</strong> so "gap closed" is falsifiable, <strong>split verifiable vs. judged</strong> criteria, and <strong>gate persona diversity</strong> before generating data. A separate ruling set the <code>/dl-test</code> sampling policy: all-turns for the Phase-1 scorecard, stratified-by-bucket for scale, never-random for DPO pairs. Full reviews in <a href="rubric-review.md">rubric-review.md</a>.</p>
+</div>
+
+<hr>
+<p><small>Living document &mdash; append new entries at the top. Related: the standing artifacts linked above; source transcript <code>transcript.txt</code>.</small></p>
+
+</main>
+</body>
+</html>

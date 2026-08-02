@@ -1,0 +1,34 @@
+{
+  "_comment": "COMMITTED held-out boundary. Whole personas are held out of training (panel: Steinhardt). SFT/DPO builders MUST assert no split=eval rows. eval set spans all 4 languages and emotional registers (panel: Lambert). Changing this invalidates prior training-run reproducibility — bump schema_version and note in runs.jsonl.",
+  "schema_version": 1,
+  "split": {
+    "big-confession": "train",
+    "caregiver-burnout": "eval",
+    "content-retiree": "train",
+    "dream-job": "train",
+    "first-art-show": "train",
+    "first-solo-trip": "eval",
+    "grateful-recovery": "eval",
+    "homesick-abroad": "train",
+    "just-engaged": "train",
+    "kid-first-steps": "train",
+    "marathon-finish": "train",
+    "missing-old-friend": "train",
+    "moving-in-together": "eval",
+    "nostalgic-reunion": "train",
+    "proud-parent": "train",
+    "quietly-lonely": "train",
+    "quitting-to-create": "train",
+    "starting-a-business": "train",
+    "study-abroad-leap": "train",
+    "undervalued-at-work": "train",
+    "unseen-at-home": "train",
+    "wanted-pregnancy": "train"
+  },
+  "eval_rationale": {
+    "caregiver-burnout": "zh_CN · light everyday distress",
+    "first-solo-trip": "ja_JP · excited + scared",
+    "grateful-recovery": "zh_TW · quiet positive",
+    "moving-in-together": "en_US · positive + nerves"
+  }
+}
