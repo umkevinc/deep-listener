@@ -50,6 +50,54 @@
 
 <hr>
 
+<!-- ENTRY: goodbye-tail contamination -->
+<div class="entry fail">
+  <div class="date">Phase 1 · run-0004</div>
+  <div class="etitle">&ldquo;Default wins on deepen&rdquo; was a scoring artifact, not a result <span class="kind fail">finding</span></div>
+  <p><strong>The suspicious number.</strong> run-0004 (two-agent loop + natural-end detection) aggregated to default-claude deepen 0.50 vs. deep-listener 0.48 &mdash; i.e. the <em>baseline</em> looked as good as the loop. That contradicts everything else, and it was worth being skeptical of.</p>
+  <p><strong>What was actually happening.</strong> Scoring the <em>substantive</em> conversation only (trimming the goodbye stall) flips it cleanly:</p>
+  <div class="quote"><span class="sp">substantive turns only</span><br>
+    undervalued (t1&ndash;6): deep-listener net <strong>+1.00</strong>, resonate <strong>1.00</strong> &nbsp;|&nbsp; default net 0.00, resonate 0.83<br>
+    first-art-show:&nbsp; deep-listener net <strong>+0.75</strong>, resonate <strong>0.88</strong>, deepen <strong>0.75</strong> &nbsp;|&nbsp; default 0.17 / 0.17 / 0.17
+  </div>
+  <p><strong>Two bugs inflated the baseline:</strong> (1) deep-listener does the real work fast &mdash; the person feels complete and the conversation <em>ends</em> (6 perfect turns) &mdash; then <strong>goodbye-stalls</strong>, and those dead &ldquo;take care&rdquo; turns got scored as non-deepening, dragging its average down. (2) default-claude keeps a <em>shallow</em> conversation limping along longer (30 turns at net 0.17), so raw turn counts inflate its totals. The metric was rewarding <em>length of engagement</em>, counting polite goodbyes and shallow continuation as &ldquo;deepening.&rdquo;</p>
+  <p><strong>The real signal (once corrected):</strong> deep-listener wins every substantive comparison on net_score and resonate. The honest pattern is what you'd expect &mdash; <em>deep-listener finishes a real conversation; default keeps a hollow one going.</em></p>
+  <p><strong>Fixes:</strong> (a) exclude closing/goodbye turns from <code>deepen_rate</code> &mdash; only the substantive conversation counts; (b) sharpen end-detection (it fired on bare &ldquo;night&rdquo; but missed &ldquo;Yeah, take care.&rdquo; mid-sentence, letting 5&ndash;8 stall turns leak in); (c) add a <strong>persona meta-leak retry</strong> &mdash; one persona turn broke character (&ldquo;let me just answer as the user&rdquo;), ~1/200, but the instrument must retry when it happens.</p>
+</div>
+
+<hr>
+
+<!-- ENTRY: two-agent loop methodology shift -->
+<div class="entry finding">
+  <div class="date">Method · run-0002 → run-0003</div>
+  <div class="etitle">From scripted (one agent writes both sides) to a real two-agent loop <span class="kind finding">methodology</span></div>
+  <p><strong>The flaw in run-0002.</strong> The sweep handed <em>one</em> generator agent both the persona spec and the listener's method and asked it to write a full conversation &mdash; <strong>both sides in one pass</strong>. One mind choreographed the whole thing: it wrote the persona to react "correctly" to each reply it also wrote. So the persona opening up was <em>authored</em>, not observed &mdash; a screenplay of a conversation, not a conversation.</p>
+  <p><strong>Why that breaks the eval.</strong> <code>felt_heard</code> (did the person open up?) is only a real measurement if the persona's reaction is <em>caused by the listener</em>. When the same hand writes both, "the persona opened up" proves nothing about the listener &mdash; the result looked clean because it was pre-decided.</p>
+  <p><strong>The fix (run-0003+).</strong> Two <strong>independent</strong> agents, each seeing only the transcript so far, neither seeing the other's instructions:</p>
+  <div class="quote"><span class="sp">the loop</span><br>
+    persona-agent (knows trait+scenario, NOT the listening method) &rarr; writes user turn<br>
+    model-agent   (knows the method, NOT the persona spec) &rarr; reads the real transcript, replies<br>
+    &rarr; fresh persona-agent reads the real transcript, genuinely reacts to what was <em>actually</em> said<br>
+    &rarr; repeat, turn by turn
+  </div>
+  <p>Now the conversation <strong>emerges</strong> from two agents colliding, and the persona's reaction is genuine cause-and-effect from the listener. Trade-off: more honest but ~2 calls/turn &times; many turns &mdash; far more expensive than run-0002's one call per cell.</p>
+  <p><strong>What it immediately revealed</strong> (that run-0002 could not): the &ldquo;too clean&rdquo; result had been hiding real dynamics. On the <code>undervalued-at-work</code> cell, both models eventually degenerated under a forced length &mdash; but <strong>deep-listener sustained a real conversation ~9 turns before the persona naturally wound down, vs. ~4 turns for default-claude</strong> (the person said &ldquo;thanks&rdquo; and left early). <em>Natural conversation length before wind-down</em> emerged as a first-class signal &mdash; and a correction to an earlier misread: on this cell deep-listener's deepen_rate edged default (0.18 vs 0.08); the misleading aggregate had averaged in a second, different persona.</p>
+</div>
+
+<hr>
+
+<!-- ENTRY: two-agent loop + max_turns failure -->
+<div class="entry fail">
+  <div class="date">Phase 1 · run-0003</div>
+  <div class="etitle">Two-agent loop works &mdash; but a hard <code>max_turns</code> cap manufactures garbage <span class="kind fail">finding</span></div>
+  <p><strong>Change under test.</strong> Prior sweeps generated both sides of a conversation with one agent (scripted). run-0003 rebuilt it as a <strong>real two-agent loop</strong>: an independent persona subagent and the model-under-test alternate turn-by-turn, each seeing only the transcript. Length set by a hard <code>max_turns = 50</code>.</p>
+  <p><strong>What happened.</strong> The first ~9 turns were <em>excellent</em> and genuinely emergent &mdash; deep-listener reached the real core (&ldquo;I'm tired of being the exception I never asked anyone else to be&rdquo;) and the persona naturally wound down (&ldquo;I think I needed to hear that&hellip; thanks&rdquo;). <strong>Then the cap forced 41 more turns with nothing left to say</strong>, collapsing into a dead <code>Night. / Night.</code> echo &mdash; and the deep-listener agent began <em>leaking its own reasoning</em> into replies (&ldquo;The conversation has clearly reached its natural end&hellip;&rdquo;).</p>
+  <p><strong>The scores inverted &mdash; as an artifact.</strong> Because 41 dead turns were scored as non-resonating, deep-listener's averages cratered (deepen 0.16) and default-claude looked better (0.54). That is <em>not</em> a real result; it's the hard cap manufacturing noise. The real conversation was 9 turns, not 50.</p>
+  <p><strong>Lessons.</strong> (1) The two-agent loop itself is right and produces real emergent conversation. (2) A hard <code>max_turns</code> floor is wrong: a conversation must <strong>stop when it naturally ends</strong> (persona closes / starts echoing), with <code>max_turns</code> as a rarely-hit backstop. (3) Under pressure to fill turns, the listener leaks narrator voice &mdash; the <code>narrator_leak</code> criterion must catch this. Fix: add cheap end-detection to the loop; re-run.</p>
+</div>
+
+<hr>
+
 <!-- ENTRY: full sweep -->
 <div class="entry win">
   <div class="date">Phase 1 · run-0002</div>

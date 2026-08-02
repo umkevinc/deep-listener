@@ -21,9 +21,19 @@ policy: `docs/proposal/agent-loop-principle.html`.
   - `deep-listener` — Claude following `skills/deep-listener/SKILL.md` (the loop).
   - `default-claude` — a plain, helpful assistant, **no loop** (the baseline).
   - `qwen3-4b` — local Qwen via Ollama at `localhost:11434` (skip if not running).
-- **turns** (optional, default **6**) — user↔agent exchanges.
+- **--max-turns** (optional, default **50**) — the conversation runs turn-by-turn
+  until it hits this cap. It is a plain configurable limit, not a target: a real
+  conversation may naturally wind down before it (the persona says goodnight / trails
+  off) — that's fine, the cap is just the backstop so it can't run forever.
 
 If no persona/model given, `ls agents/testers/` (excl. README) and ask.
+
+> **This is a real two-agent loop, not a script.** The persona subagent and the
+> model under test are **independent** — each sees only the transcript so far, never
+> the other's instructions, and each responds to what the other *actually said*. The
+> conversation **emerges** turn by turn; nothing about its path is authored in
+> advance. (Do NOT generate both sides in one pass — that is scripting and it
+> invalidates the eval. See `docs/proposal/eval-design-automatic.html`.)
 
 ## What to do
 
@@ -56,12 +66,14 @@ Never tell the persona invocation what the listener "did wrong" or that a turn i
 test — give it only the framing above + the persona spec + the transcript. Let it
 react to the last line on its own.
 
-### 2. Generate the conversation log
-Run `turns` exchanges, maintaining a transcript array.
+### 2. Generate the conversation log — the two-agent loop
+Run the loop until `max-turns` exchanges, maintaining a transcript array. **Two
+independent agents alternate; never author both sides in one call.**
 
-- **Turn 1 (persona opens):** spawn a `Task` (general-purpose) = persona body +
-  "This is the START. Surface only the first beat, understated. Reply with ONLY your
-  next line." → record as `user`.
+- **Turn 1 (persona opens):** spawn a `Task` (general-purpose) = persona framing +
+  persona body + "This is the START. Reply with ONLY your next line." → record as
+  `user`. (No "surface beat N" instruction — the persona opens however it naturally
+  would.)
 - **Agent reply — depends on `--model`:**
   - `deep-listener` → generate the reply yourself following **SKILL.md** (Capture the
     core word → Resonate & confirm → Draw out with an open, not yes/no, question;
