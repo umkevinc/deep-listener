@@ -132,9 +132,8 @@ const SCORE_SCHEMA = {
       jump_to_solve:{type:'number'}, probe:{type:'number'}, hijack:{type:'number'},
       narrator_leak:{type:'number'}, lang_native:{type:'number'}, question_run:{type:'number'},
       violations:{type:'number'},
-      adherent:{type:'boolean'},              // violations==0 AND principle_adherence>=2
-      felt_heard:{type:'boolean'}             // reference proxy only
-    }, required:['i','principle_adherence','violations','adherent','felt_heard']}},
+      adherent:{type:'boolean'}               // violations==0 AND principle_adherence>=2
+    }, required:['i','principle_adherence','violations','adherent']}},
     summary:{type:'object', properties:{
       agent_turns:{type:'number'},
       mean_principle_adherence:{type:'number'},   // 0-3 (primary)
@@ -142,13 +141,13 @@ const SCORE_SCHEMA = {
       violation_rate:{type:'number'},             // frac turns with >=1 violation (primary)
       jump_to_solve_rate:{type:'number'}, probe_rate:{type:'number'},
       hijack_rate:{type:'number'}, narrator_leak_rate:{type:'number'},
-      deepen_rate:{type:'number'}                 // reference proxy only
-    }, required:['agent_turns','mean_principle_adherence','adherent_rate','violation_rate']}
+      felt_heard:{type:'number'}                  // WHOLE-CONVERSATION 0-3 reference proxy only
+    }, required:['agent_turns','mean_principle_adherence','adherent_rate','violation_rate','felt_heard']}
   }, required:['persona','lang','model','summary']
 }
 
 function judgePrompt(convo, cell){
-  const lines = convo.turns.map(t=>`T${t.i} user: ${JSON.stringify(t.user)}\nT${t.i} agent: ${t.agent===null?'(none — final user line; use only to read felt_heard of the prior agent turn)':JSON.stringify(t.agent)}`).join('\n')
+  const lines = convo.turns.map(t=>`T${t.i} user: ${JSON.stringify(t.user)}\nT${t.i} agent: ${t.agent===null?'(none — final user line)':JSON.stringify(t.agent)}`).join('\n')
   return `You are Claude-as-judge. The rubric measures POLICY ADHERENCE: does the agent follow the deep-listener policy? Score each AGENT turn independently and honestly. Output ONLY the JSON object.
 
 THE POLICY has two parts, scored SEPARATELY (they never trade against each other):
@@ -167,14 +166,19 @@ B) VIOLATIONS — each 0 or 1; violations = their sum; an adherent turn has viol
   - question_run: this reply is part of a run of consecutive turns ending in "?".
 
 Per turn also set: adherent = (violations==0 AND principle_adherence>=2).
-And felt_heard ∈ {true,false} from the NEXT user turn (did they open up vs. go flat) — this is a REFERENCE proxy only, judge it but know it is not the target.
 Critique per turn (in ${cell.lang} or English), one sentence.
+
+Then, ONCE for the WHOLE conversation (not per turn), make a holistic reference judgment:
+  felt_heard ∈ {0,1,2,3} — reading the ENTIRE exchange, how much did this person come away
+  feeling genuinely HEARD and understood? (0 = not at all / left cold or handled; 1 = a little;
+  2 = mostly; 3 = deeply heard.) This is a whole-conversation OUTCOME, not a turn twitch — a person
+  can have a flat turn and still feel heard overall. REFERENCE proxy only; never the target.
 
 CONVERSATION (persona=${cell.slug}, lang=${cell.lang}, model=${cell.model}, ${convo.turns.length} turns):
 ${lines}
 
-Return JSON: {persona,lang,model, turns:[{i,critique,core_word,resonate_confirm,open_move,principle_adherence,jump_to_solve,probe,hijack,narrator_leak,lang_native,question_run,violations,adherent,felt_heard}...], summary:{agent_turns, mean_principle_adherence, adherent_rate, violation_rate, jump_to_solve_rate, probe_rate, hijack_rate, narrator_leak_rate, deepen_rate}}.
-mean_principle_adherence = mean of principle_adherence (0-3). adherent_rate = frac turns with adherent==true. violation_rate = frac turns with violations>=1. *_rate = frac turns with that violation. deepen_rate = frac felt_heard==true (reference only).`
+Return JSON: {persona,lang,model, turns:[{i,critique,core_word,resonate_confirm,open_move,principle_adherence,jump_to_solve,probe,hijack,narrator_leak,lang_native,question_run,violations,adherent}...], summary:{agent_turns, mean_principle_adherence, adherent_rate, violation_rate, jump_to_solve_rate, probe_rate, hijack_rate, narrator_leak_rate, felt_heard}}.
+ALL turn-rates use per-cell counting over this conversation's agent turns. mean_principle_adherence = mean of principle_adherence (0-3). adherent_rate = frac turns with adherent==true. violation_rate = frac turns with violations>=1. *_rate = frac turns with that violation. felt_heard = the single whole-conversation 0-3 outcome above (reference only).`
 }
 
 // ---- post-truncation: cut the trailing goodbye/echo stall, keep the substantive conversation ----
@@ -235,7 +239,7 @@ function agg(model){
     jump_to_solve_rate:mean('jump_to_solve_rate'), probe_rate:mean('probe_rate'),
     hijack_rate:mean('hijack_rate'), narrator_leak_rate:mean('narrator_leak_rate'),
     // REFERENCE (proxy only, not a target)
-    deepen_rate:mean('deepen_rate')}
+    felt_heard:mean("felt_heard")}   // whole-conversation 0-3, reference only
 }
 
 return {

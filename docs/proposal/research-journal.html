@@ -50,6 +50,29 @@
 
 <hr>
 
+<!-- ENTRY: run-0007 replicated adherence result + felt_heard fix -->
+<div class="entry win">
+  <div class="date">Phase 1 · run-0007 (replicated)</div>
+  <div class="etitle">Significant, replicated adherence gap &mdash; the loop causes a real behavioral difference <span class="kind win">result</span></div>
+  <p><strong>Two independent full sweeps</strong> (36 cells each, two-agent loop, adherence-scored) landed &mdash; accidental but welcome <em>replication</em>. The primary metric is large AND stable across both runs:</p>
+  <table>
+    <tr><th>metric (per-cell-mean)</th><th>deep-listener</th><th>default-claude</th></tr>
+    <tr><td>adherent_rate</td><td><strong>0.70 / 0.71</strong></td><td>0.24 / 0.26</td></tr>
+    <tr><td>advice (jump_to_solve)</td><td><strong>0.04 / 0.02</strong></td><td>0.27 / 0.22</td></tr>
+    <tr><td>probe</td><td><strong>0.01 / 0.02</strong></td><td>0.26 / 0.25</td></tr>
+    <tr><td>mean_principle_adherence (0&ndash;3)</td><td><strong>2.24 / 2.23</strong></td><td>1.74 / 1.62</td></tr>
+  </table>
+  <p>Same base model, only the loop differs &mdash; so this is a clean ablation. deep-listener adheres ~3&times; more, advises ~6&ndash;10&times; less, probes ~13&times; less, and the gap holds across both replications (Δ &le; 0.02 on adherent_rate). This is the Phase-1 evidence: <strong>the loop causes a significant, reproducible behavioral difference</strong> &mdash; not n=1. It <em>changes behavior as designed</em>; whether it's <em>better</em> still awaits real-user preference (the felt_heard gap).</p>
+  <p><strong>Two bugs found &amp; fixed along the way (skepticism-driven):</strong></p>
+  <ul>
+    <li><strong>Reference proxy hid the signal.</strong> On the old per-turn <code>deepen_rate</code>, the two models looked <em>tied</em> (0.84 vs 0.72&ndash;0.89) &mdash; and default sometimes edged ahead. Leading with it, you'd wrongly conclude "no difference." Adherence surfaces the huge real gap. This is exactly why the rubric was recalibrated to adherence-primary.</li>
+    <li><strong>felt_heard was mis-defined (per-turn, last-turn undefined).</strong> Scored per agent turn "did they open up next turn," it (a) had no valid value on the final turn and (b) rewarded <em>chattiness</em> (default keeps the persona talking with questions). Fix: <strong>felt_heard is now a single WHOLE-CONVERSATION judgment (0&ndash;3)</strong> &mdash; feeling heard is a property of the whole exchange, not a turn twitch. (run-0007's felt_heard used the old broken form; it's reference-only, so the primary result stands. Next runs use the fixed metric.)</li>
+  </ul>
+  <p><strong>Cost/scale note.</strong> The 50-turn single-workflow sweep hit the 1000-agent cap (per-<em>run</em> cap, not parallelism). Fix: MAX_TURNS&rarr;15 (length is observational-only) + <em>batching across separate workflow launches</em> (each a fresh budget). Both 36-cell runs completed at ~945 agents. Batching is also what lets this harness scale to the Phase-2 SFT corpus.</p>
+</div>
+
+<hr>
+
 <!-- ENTRY: rubric calibration to policy adherence -->
 <div class="entry finding">
   <div class="date">Method · rubric calibration</div>
