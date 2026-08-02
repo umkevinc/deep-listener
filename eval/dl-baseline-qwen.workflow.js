@@ -147,6 +147,22 @@ function personaBroke(text){
   return /\bas an ai\b|i'm claude|language model|as the user|i can't role|i cannot role|the persona|felt_heard|the conversation has|i must (return|respond)|let me just answer/.test(t)
 }
 
+// ---- per-call timeout: race agent() against a timer that resolves to null ----
+// Root cause of the run-that-hung: a single agent() (a Qwen bridge or a judge)
+// never resolved, and pipeline() waits on every item, so ONE dead cell stalled
+// the whole sweep. Fix: wrap every agent() so a hung call resolves to null after
+// `ms`. null is the SAME value agent() returns on skip/death — runCell already
+// treats it as "break the loop", and the judge stage already maps null→dropped
+// cell. So a straggler degrades to "cell ends early / cell dropped", never a hang.
+const TURN_MS  = 200000   // per persona/model turn (wrapper's Ollama call is ≤120s)
+const JUDGE_MS = 240000   // per judge call
+function withTimeout(promise, ms, label){
+  let t
+  const timer = new Promise(res=>{ t = setTimeout(()=>{ log(`⏱ timeout(${Math.round(ms/1000)}s) → dropping ${label}`); res(null) }, ms) })
+  return Promise.race([ promise.then(v=>{ clearTimeout(t); return v }, ()=>{ clearTimeout(t); return null }), timer ])
+}
+const agentT = (prompt, opts, ms) => withTimeout(agent(prompt, opts), ms, opts && opts.label || 'agent')
+
 // one cell as a two-agent loop; model turn branches Claude-vs-Qwen.
 async function runCell(cell){
   const isQwen = cell.model==='qwen-loop' || cell.model==='qwen-plain'
@@ -155,7 +171,7 @@ async function runCell(cell){
   for (let i=0; i<MAX_TURNS; i++){
     let uText = null
     for(let attempt=0; attempt<3; attempt++){
-      const uline = await agent(personaPrompt(cell, transcript), {label:`persona:${cell.slug}:${cell.model}:t${i+1}${attempt?`(retry${attempt})`:''}`, phase:'Converse'})
+      const uline = await agentT(personaPrompt(cell, transcript), {label:`persona:${cell.slug}:${cell.model}:t${i+1}${attempt?`(retry${attempt})`:''}`, phase:'Converse'}, TURN_MS)
       if(!uline) break
       const cand = uline.trim()
       if(!personaBroke(cand)){ uText = cand; break }
@@ -165,7 +181,7 @@ async function runCell(cell){
     if (personaEnded(prevUser, uText)) break
     prevUser = uText
     const mprompt = isQwen ? qwenBridgePrompt(cell, transcript) : claudeModelPrompt(cell, transcript)
-    const aline = await agent(mprompt, {label:`model:${cell.model}:${cell.slug}:t${i+1}`, phase:'Converse'})
+    const aline = await agentT(mprompt, {label:`model:${cell.model}:${cell.slug}:t${i+1}`, phase:'Converse'}, TURN_MS)
     if(!aline) break
     const areply = aline.trim()
     if(isQwen && (areply==='FAILED' || !areply)) break   // Ollama unreachable / empty → drop cell cleanly
@@ -273,7 +289,7 @@ const results = await pipeline(
   CELLS,
   (cell) => runCell(cell),
   (convo, cell) => convo ? truncateToSubstantive(convo) : null,
-  (convo, cell) => convo ? agent(judgePrompt(convo, cell), {label:`judge:${cell.slug}:${cell.model}`, phase:'Judge', schema:SCORE_SCHEMA}).then(s=> s?({cell,convo,score:s}):null) : null
+  (convo, cell) => convo ? agentT(judgePrompt(convo, cell), {label:`judge:${cell.slug}:${cell.model}`, phase:'Judge', schema:SCORE_SCHEMA}, JUDGE_MS).then(s=> s?({cell,convo,score:s}):null) : null
 )
 
 const ok = results.filter(Boolean)
