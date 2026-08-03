@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SFT dataset generation plan — distilling deep-listener into Qwen3-4B</title>
-<link rel="stylesheet" href="../../proposal/apple-ml.css">
+<link rel="stylesheet" href="../../apple-ml.css">
 <style>
   .pipe { display:flex; flex-direction:column; gap:0; margin:22px 0; }
   .stage { display:grid; grid-template-columns:34px 1fr; gap:14px; align-items:start; }
@@ -241,7 +241,7 @@ data/sft/
   <li>Reusable factory (run-namespacing, provenance, cross-run index); distribution cube; prompt-completion + golden-render pytest; conversation-level val split; reply-dedup OFF; gate stays ≥2 with a DPO-reserved 3rd split.</li>
 </ul>
 
-<p><small>Upstream: <a href="../../proposal/sft-pilot-plan.html">sft-pilot-plan.html</a> · <a href="../../research/baseline-qwen-starting-line.html">baseline report</a>. Rubric / gate: <a href="../../proposal/rubric.html">rubric.html</a> (§4e swap-test, §4f independence). Harness to fork: <code>eval/dl-baseline-qwen.workflow.js</code>. Splits: <code>data/splits/personas.json</code> + new <code>data/sft/splits/dpo_reserved.json</code>. Model + thinking: <a href="../../proposal/qwen-baseline-plan.html">qwen-baseline-plan.html</a>. Panel reviews: Lambert · Tunstall · Steinhardt · Rafailov · Bai.</small></p>
+<p><small>Upstream: <a href="../../proposal/sft-pilot-plan.html">sft-pilot-plan.html</a> · <a href="../../research/baseline-qwen-starting-line.html">baseline report</a>. Rubric / gate: <a href="../../spec/rubric.html">rubric.html</a> (§4e swap-test, §4f independence). Harness to fork: <code>eval/dl-baseline-qwen.workflow.js</code>. Splits: <code>data/splits/personas.json</code> + new <code>data/sft/splits/dpo_reserved.json</code>. Model + thinking: <a href="../../proposal/qwen-baseline-plan.html">qwen-baseline-plan.html</a>. Panel reviews: Lambert · Tunstall · Steinhardt · Rafailov · Bai.</small></p>
 
 </main>
 </body>

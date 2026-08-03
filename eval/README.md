@@ -28,7 +28,7 @@ Pipeline per cell: **converse → truncate → judge**
    because a hard length cap manufactures dead "Night." turns that otherwise
    contaminate `deepen_rate` — see the research journal.)*
 3. **Judge** — Claude-as-judge scores each agent turn on the rubric
-   (`docs/proposal/rubric.html`): per-criterion + `felt_heard` + `turn_score`.
+   (`docs/spec/rubric.html`): per-criterion + `felt_heard` + `turn_score`.
 
 ## Run it
 

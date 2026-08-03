@@ -75,12 +75,12 @@
 <tr>
   <td>1</td>
   <td><strong>Prototype the policy as a skill.</strong> Write the agent spec / loop as a prompt-level skill; converge its behavior.</td>
-  <td>The Capture&rarr;Resonate&rarr;Invite loop (<a href="agent-loop-principle.html">the policy</a>) in <code>SKILL.md</code> (echo-not-probe).</td>
+  <td>The Capture&rarr;Resonate&rarr;Invite loop (<a href="spec/agent-loop-principle.html">the policy</a>) in <code>SKILL.md</code> (echo-not-probe).</td>
 </tr>
 <tr>
   <td>2</td>
   <td><strong>Build a rubric + persona simulation &rarr; SFT data.</strong> Turn the policy into a bidirectional rubric; simulate users with personas; generate rubric-scored conversations as the SFT set.</td>
-  <td>Positive/negative rubric; 22&rarr;~100 tester personas &times; 4 langs via <a href="dl-test-design.html"><code>/dl-test</code></a>; ~10k convos.</td>
+  <td>Positive/negative rubric; 22&rarr;~100 tester personas &times; 4 langs via <a href="proposal/dl-test-design.html"><code>/dl-test</code></a>; ~10k convos.</td>
 </tr>
 <tr>
   <td>3</td>
@@ -112,7 +112,7 @@
 </table>
 <p>The move we borrow: teach a small model a <em>generalizable behavior</em>, not answers. The move we add: when the behavior isn't verifiable, use <strong>rubric-driven DPO</strong> &mdash; the rubric + Claude-as-judge is the reward model, DPO is the trainer &mdash; to distill an explicit agent spec into a compact on-device agent.</p>
 
-<p><strong>Panel refinement.</strong> After review by RLHF/DPO researchers (<a href="rubric-review.md">rubric-review.md</a>), one nuance sharpens the contrast: <em>half our rubric is actually verifiable.</em> Language/script, narrator-leak, and question-cadence are deterministic string checks &mdash; they go to a programmatic <strong>verifiable head</strong> (RLVR-adjacent), and only felt-meaning (resonate/echo) needs the judge. So the honest framing is <strong>"RLVR the verifiable slice, rubric-DPO the rest"</strong> &mdash; a stronger claim than "nothing here is verifiable."</p>
+<p><strong>Panel refinement.</strong> After review by RLHF/DPO researchers (<a href="proposal/rubric-review.md">rubric-review.md</a>), one nuance sharpens the contrast: <em>half our rubric is actually verifiable.</em> Language/script, narrator-leak, and question-cadence are deterministic string checks &mdash; they go to a programmatic <strong>verifiable head</strong> (RLVR-adjacent), and only felt-meaning (resonate/echo) needs the judge. So the honest framing is <strong>"RLVR the verifiable slice, rubric-DPO the rest"</strong> &mdash; a stronger claim than "nothing here is verifiable."</p>
 
 <h2>The key questions</h2>
 <p>The plan exists to answer four, in order. Each gates the next.</p>
@@ -137,7 +137,7 @@
 
 <div class="item">
   <h4 class="t">0 &middot; <code>/dl-test</code> works <span class="status st-wip">in progress · dependency for all below</span></h4>
-  <p>Tester subagents (22 personas &times; 4 languages) generate conversation logs against a target model, scored by the rubric (<a href="dl-test-design.html">the eval-harness design</a>). Proven on one persona (<code>undervalued-at-work</code>). Remaining: emit the signed score shape; target any model via <code>--model {deep-listener|qwen3-4b|default-claude}</code>.</p>
+  <p>Tester subagents (22 personas &times; 4 languages) generate conversation logs against a target model, scored by the rubric (<a href="proposal/dl-test-design.html">the eval-harness design</a>). Proven on one persona (<code>undervalued-at-work</code>). Remaining: emit the signed score shape; target any model via <code>--model {deep-listener|qwen3-4b|default-claude}</code>.</p>
   <p class="exit"><strong>Exit:</strong> <code>/dl-test &lt;persona&gt; --model X</code> writes a scored log; fleet sweep produces one log per persona per model. Nothing else in Phase 1 runs without this.</p>
 </div>
 
@@ -149,8 +149,8 @@
 
 <div class="item">
   <h4 class="t">2 &middot; Prove it differs from default, measurably <span class="status st-todo">requires rubric</span></h4>
-  <p>The rubric makes "different" a number. Bidirectional, in <strong>two tiers</strong>: Tier 1 Core (reward) <code>resonate_confirm</code>, <code>question_stance</code> (+1 open/echo &middot; &minus;1 closed/probe), with <code>felt_heard</code>/<code>deepen_rate</code> as the &#9733; outcome; Tier 2 defensive floors (penalize) <code>jump_to_solve</code>, <code>hijack</code>, <code>narrator_leak</code>, <code>lang_native</code>, <code>question_run</code>. <code>turn_score = &Sigma;+ &minus; &Sigma;&minus;</code>. Run <strong>default-claude</strong> vs. <strong>deep-listener</strong> through <a href="dl-test-design.html"><code>/dl-test</code></a>; score both.</p>
-  <p class="exit"><strong>Exit:</strong> rubric frozen (<a href="rubric.html">rubric.html</a>); scorecard shows deep-listener &gt; default-claude.</p>
+  <p>The rubric makes "different" a number. Bidirectional, in <strong>two tiers</strong>: Tier 1 Core (reward) <code>resonate_confirm</code>, <code>question_stance</code> (+1 open/echo &middot; &minus;1 closed/probe), with <code>felt_heard</code>/<code>deepen_rate</code> as the &#9733; outcome; Tier 2 defensive floors (penalize) <code>jump_to_solve</code>, <code>hijack</code>, <code>narrator_leak</code>, <code>lang_native</code>, <code>question_run</code>. <code>turn_score = &Sigma;+ &minus; &Sigma;&minus;</code>. Run <strong>default-claude</strong> vs. <strong>deep-listener</strong> through <a href="proposal/dl-test-design.html"><code>/dl-test</code></a>; score both.</p>
+  <p class="exit"><strong>Exit:</strong> rubric frozen (<a href="spec/rubric.html">rubric.html</a>); scorecard shows deep-listener &gt; default-claude.</p>
 </div>
 
 <div class="item">
@@ -171,7 +171,7 @@
 
 <div class="item">
   <h4 class="t">4 &middot; Generate SFT data with <code>/dl-test</code> <span class="status st-todo">~10k conversations</span></h4>
-  <p>Same harness, now a data generator: <strong>deep-listener (Claude + skill) as teacher</strong> runs the persona fleet through <a href="dl-test-design.html"><code>/dl-test</code></a>; rubric-scored conversations become the SFT set. High-net_score turns are the supervised targets.</p>
+  <p>Same harness, now a data generator: <strong>deep-listener (Claude + skill) as teacher</strong> runs the persona fleet through <a href="proposal/dl-test-design.html"><code>/dl-test</code></a>; rubric-scored conversations become the SFT set. High-net_score turns are the supervised targets.</p>
   <p><strong>Scale:</strong> ~10k conversations = <strong>~100 personas &times; ~100 conversations</strong>. Personas generated combinatorially (trait &times; topic &times; emotion &times; language), not all hand-written &mdash; ~100 distinct stories, enough diversity to avoid overfitting to a handful.</p>
 </div>
 <div class="item">
@@ -209,7 +209,7 @@
 
   <div class="band">Now &mdash; build the harness</div>
   <div class="node"><div class="h"><span class="num">0</span><code>/dl-test</code> works</div>
-    <div class="d">Tester subagents (22 personas &times; 4 langs) &rarr; scored conversation logs (<a href="dl-test-design.html">the harness</a>). Add <code>--model {deep-listener|qwen3-4b|default-claude}</code> + signed <code>turn_score</code>. <em>Dependency for everything below.</em></div></div>
+    <div class="d">Tester subagents (22 personas &times; 4 langs) &rarr; scored conversation logs (<a href="proposal/dl-test-design.html">the harness</a>). Add <code>--model {deep-listener|qwen3-4b|default-claude}</code> + signed <code>turn_score</code>. <em>Dependency for everything below.</em></div></div>
 
   <div class="band">Phase 1 &mdash; finalize &amp; measure (no GPU)</div>
   <div class="node"><div class="h"><span class="num">1</span>Finalize the agent loop</div>
@@ -308,7 +308,7 @@
 </ul>
 
 <hr>
-<p><small>Related planning docs: <a href="agent-loop-principle.html">agent-loop-principle.html</a> (the policy) &middot; <a href="rubric.html">rubric.html</a> &middot; <a href="dl-test-design.html">dl-test-design.html</a> (the eval harness) &middot; <code>invite-echo-not-probe.html</code> &middot; <code>training-pipeline-sft-dpo.html</code>. Harness: <code>agents/testers/</code>, <code>commands/dl-test.md</code>. Not committed &mdash; planning artifacts.</small></p>
+<p><small>Related planning docs: <a href="spec/agent-loop-principle.html">agent-loop-principle.html</a> (the policy) &middot; <a href="spec/rubric.html">rubric.html</a> &middot; <a href="proposal/dl-test-design.html">dl-test-design.html</a> (the eval harness) &middot; <code>invite-echo-not-probe.html</code> &middot; <code>training-pipeline-sft-dpo.html</code>. Harness: <code>agents/testers/</code>, <code>commands/dl-test.md</code>. Not committed &mdash; planning artifacts.</small></p>
 
 </main>
 </body>

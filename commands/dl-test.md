@@ -9,8 +9,8 @@ allowed-tools: [Read, Bash, Task, Write]
 Drive one **tester persona** through a live conversation with **one model**, then
 score every agent turn with **Claude-as-judge** against the rubric. Produces a
 scored log — the unit the Phase-1 scorecard aggregates. See design:
-`docs/proposal/dl-test-design.html`; standard: `docs/proposal/rubric.html`;
-policy: `docs/proposal/agent-loop-principle.html`.
+`docs/proposal/dl-test-design.html`; standard: `docs/spec/rubric.html`;
+policy: `docs/spec/agent-loop-principle.html`.
 
 ## Arguments
 

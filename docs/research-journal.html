@@ -49,12 +49,12 @@
 
 <div class="toc">
 <strong>Standing artifacts</strong> &mdash;
-<a href="agent-loop-principle.html">principle</a> (locked) ·
-<a href="rubric.html">rubric</a> (locked) ·
-<a href="dl-test-design.html">/dl-test design</a> ·
+<a href="spec/agent-loop-principle.html">principle</a> (locked) ·
+<a href="spec/rubric.html">rubric</a> (locked) ·
+<a href="proposal/dl-test-design.html">/dl-test design</a> ·
 <a href="roadmap-milestones.html">roadmap</a> ·
 <a href="execution-plan.html">execution plan</a> ·
-<a href="rubric-review.md">panel reviews</a>
+<a href="proposal/rubric-review.md">panel reviews</a>
 </div>
 
 <hr>
@@ -63,7 +63,7 @@
 <div class="entry win">
   <div class="date">Phase 2 · SFT experiment #1 locked</div>
   <div class="etitle">SFT dataset plan signed off — 46 personas, ~990 turns, empty-prompt distillation <span class="kind win">locked</span></div>
-  <p>The Phase-2 SFT dataset generation plan is <strong>locked as experiment #1 (<code>sft-exp-001</code>)</strong> after a five-person panel review (Lambert · Tunstall · Steinhardt · Rafailov · Bai) and user sign-off. It's the first of many — the run-namespaced factory exists so experiment #2 can vary the knobs from the same pipeline. Doc: <a href="../experiments/sft-exp-001/dataset-plan.html">experiments/sft-exp-001/dataset-plan.html</a> (moved out of the overloaded <code>proposal/</code> into a new <code>docs/experiments/</code> tree).</p>
+  <p>The Phase-2 SFT dataset generation plan is <strong>locked as experiment #1 (<code>sft-exp-001</code>)</strong> after a five-person panel review (Lambert · Tunstall · Steinhardt · Rafailov · Bai) and user sign-off. It's the first of many — the run-namespaced factory exists so experiment #2 can vary the knobs from the same pipeline. Doc: <a href="experiments/sft-exp-001/dataset-plan.html">experiments/sft-exp-001/dataset-plan.html</a> (moved out of the overloaded <code>proposal/</code> into a new <code>docs/experiments/</code> tree).</p>
   <p><strong>The four review-forced ★ decisions:</strong> (1) <strong>train with an EMPTY system prompt</strong> — distill into weights, not condition on the loop prompt; re-baseline base-Qwen prompt-free (the current 0.466 was measured <em>with</em> the prompt). (2) <strong>No baked <code>&lt;think&gt;&lt;/think&gt;</code></strong> — <code>qwen3:4b-instruct</code> never emits them; a prior "locked" decision was factually wrong. (3) <strong>Capture the DPO substrate in the same pass</strong> (base-model arm + k=2 teacher samples + preserved rejects, context_id-keyed) — base probes are perishable. (4) <strong>Judge honesty</strong> — "delta cancels bias" is false (self-recognition bias inflates the lift); restore the rubric's §4f independent/human judge and blind the grader.</p>
   <p><strong>Locked sizing</strong> (panel-designed, reconciled): <strong>46 train personas</strong> — write <strong>28 new</strong> (10 en / 6 zh_CN / 6 zh_TW / 6 ja), English-heavy because it's the weakest cell (0.14) with the lowest gate yield; user bumped zh_TW &amp; ja to +6 each. <strong>184 conversations</strong> × ~12-turn varied length (30/50/20 short/mid/long, stop-when-flat) → <strong>~990 clean SFT turns</strong> (clears the 800 floor). 4 locales exactly (zh_CN ≠ zh_TW, sized separately; no en_GB/zh_HK yet). The 18-vs-40 panel split dissolved once it was clear <strong>SFT wants arc <em>diversity</em></strong> (many personas, few convs each) while <strong>DPO wants <em>volume</em></strong> of hard-negative contrasts — two sub-corpora, not a contradiction.</p>
   <p><strong>Build order:</strong> pin tokenizer/template facts + golden-render pytest → re-baseline prompt-free → write 28 personas → diversified generation workflow → generate → judge → gate → balance → format.</p>
@@ -291,7 +291,7 @@
     <span class="sp">good target</span> high adherence AND zero violations. net is deprecated for training selection.
   </div>
   <p><strong>Why this is the right objective (the rationale):</strong> measuring policy adherence is <strong>more objective</strong> (did it advise / probe / capture the core word are near-checkable facts, not vibes), <strong>more quantifiable</strong> (a clean count, not a squishy aggregate), and <strong>more meaningful</strong> (it measures the thing we distill &mdash; the policy itself &mdash; not a proxy). net and felt_heard are weaker on all three <em>as training targets</em>.</p>
-  <p><strong>Metric tiers.</strong> Primary = adherence [train on this]. Secondary reference = <code>felt_heard</code>/<code>deepen_rate</code> [cross-check the policy, NEVER trained on &mdash; training on outcome invites manipulating people into opening up]. Observational = conversation length [just watch]. <strong>The claim:</strong> a significant difference in <em>adherence</em> proves the models behave differently (the loop works); the secondary tier is supporting evidence the different behavior also yields a different result. Encoded in <a href="rubric.html">rubric.html</a> &sect;3; the eval judge outputs the adherence shape.</p>
+  <p><strong>Metric tiers.</strong> Primary = adherence [train on this]. Secondary reference = <code>felt_heard</code>/<code>deepen_rate</code> [cross-check the policy, NEVER trained on &mdash; training on outcome invites manipulating people into opening up]. Observational = conversation length [just watch]. <strong>The claim:</strong> a significant difference in <em>adherence</em> proves the models behave differently (the loop works); the secondary tier is supporting evidence the different behavior also yields a different result. Encoded in <a href="spec/rubric.html">rubric.html</a> &sect;3; the eval judge outputs the adherence shape.</p>
   <p><strong>Panel verdict: sound, ship it</strong> &mdash; with three training-side fixes for Phase 2: (1) make the violation floor <em>lexicographic</em> (violations strictly dominate; adherence breaks ties only within the clean set) and teach it contrastively by sampling violation-bearing rejected examples from the <em>student's own</em> generations; (2) build DPO pairs on two non-collapsed axes &mdash; clean-vs-violating (dominant) and both-clean high-vs-low-adherence (shaping) &mdash; dropping noisy small-margin pairs; (3) use the reference tier as a Goodhart tripwire and audit the violation classifier at the boundary (distillation concentrates mass right against the violation line).</p>
   <p><strong>The sharpest caveat &mdash; and it's decisive: <code>felt_heard</code> is too subjective to validate anything.</strong> As measured it is an LLM (the persona-sim) judging whether a <em>simulated</em> person felt heard &mdash; one Claude scoring another. That can't corroborate "the loop works." So the honest split: <strong>adherence = what the loop DOES</strong> (objective, checkable, trainable &mdash; proven different, and what we compress); <strong>whether it WORKS = needs REAL user preference (humans), not an LLM</strong> &mdash; a known, honestly-flagged gap. A significant adherence difference proves the loop <em>changes behavior as designed</em>; it does not by itself prove the behavior is <em>better</em> &mdash; that awaits real-user data.</p>
 </div>
@@ -350,7 +350,7 @@
 <div class="entry win">
   <div class="date">Phase 1 · run-0002</div>
   <div class="etitle">Full sweep: the signal holds at scale, all 4 languages <span class="kind win">result</span></div>
-  <p><strong>18 train personas × 2 models × ~5 turns (36 conversations, 144 scored turns).</strong> The n=1 run-0001 result held completely: <strong>deep-listener net_score +1.51 / deepen_rate 1.00</strong> vs. <strong>default Claude −2.19 / 0.36</strong>; probe 0.01 vs 0.94; advice 0.00 vs 0.86. It wins on <em>every language</em> (deepen 1.00 in en / zh_CN / zh_TW / ja), <em>every emotion band</em> (joy → excited → lonely → quiet → undervalued), and <em>every criterion</em> — with no training. A notable baseline finding: a plain assistant's probing/advising hurts most in ja_JP (deepen 0.06) and least in zh_CN (0.69). Ran via a Workflow (generate → judge pipeline, 36 cells). Full analysis: <a href="../research/run-0002-full-sweep.html">run-0002-full-sweep.html</a>. Honest caveats: single Claude judge (self-preference risk), plain baseline, deepen ceiling at 1.00.</p>
+  <p><strong>18 train personas × 2 models × ~5 turns (36 conversations, 144 scored turns).</strong> The n=1 run-0001 result held completely: <strong>deep-listener net_score +1.51 / deepen_rate 1.00</strong> vs. <strong>default Claude −2.19 / 0.36</strong>; probe 0.01 vs 0.94; advice 0.00 vs 0.86. It wins on <em>every language</em> (deepen 1.00 in en / zh_CN / zh_TW / ja), <em>every emotion band</em> (joy → excited → lonely → quiet → undervalued), and <em>every criterion</em> — with no training. A notable baseline finding: a plain assistant's probing/advising hurts most in ja_JP (deepen 0.06) and least in zh_CN (0.69). Ran via a Workflow (generate → judge pipeline, 36 cells). Full analysis: <a href="research/run-0002-full-sweep.html">run-0002-full-sweep.html</a>. Honest caveats: single Claude judge (self-preference risk), plain baseline, deepen ceiling at 1.00.</p>
 </div>
 
 <!-- ENTRY: persona framing -->
@@ -383,21 +383,21 @@
 <div class="entry win">
   <div class="date">Phase 1 · T0</div>
   <div class="etitle">/dl-test discriminates deep-listener vs. default Claude <span class="kind win">win</span></div>
-  <p>With the framing fixed, the reactive persona is a working instrument: an echoing reply earns depth, a probing/advising reply earns guardedness &mdash; visibly, turn by turn. This is <code>felt_heard</code> / <code>deepen_rate</code> observed live, exactly as the <a href="rubric.html">rubric</a> defines it (the ★ outcome read from the <em>next</em> turn). End-to-end path proven: persona subagent → conversation log → (next) Claude-as-judge scoring → scorecard.</p>
+  <p>With the framing fixed, the reactive persona is a working instrument: an echoing reply earns depth, a probing/advising reply earns guardedness &mdash; visibly, turn by turn. This is <code>felt_heard</code> / <code>deepen_rate</code> observed live, exactly as the <a href="spec/rubric.html">rubric</a> defines it (the ★ outcome read from the <em>next</em> turn). End-to-end path proven: persona subagent → conversation log → (next) Claude-as-judge scoring → scorecard.</p>
 </div>
 
 <!-- ENTRY: foundation locked -->
 <div class="entry finding">
   <div class="date">Foundation</div>
   <div class="etitle">The loop's source of record + the standard, locked <span class="kind finding">milestone</span></div>
-  <p><code>transcript.txt</code> &mdash; the spoken teaching of the loop &mdash; became the source of record. From it: <strong>Capture the core word</strong> (emotional payload, not topic) → <strong>Resonate &amp; confirm</strong> (mirror the feeling + seek "yes, exactly"; not advice, not parrot) → <strong>Draw out</strong> (open question, never yes/no) → recapture. The one thing to check is the outcome: <strong>did they feel heard?</strong>, read from their next turn. Captured in <a href="agent-loop-principle.html">agent-loop-principle.html</a> and operationalized as the two-tier <a href="rubric.html">rubric</a>. <code>SKILL.md</code> reconciled to match.</p>
+  <p><code>transcript.txt</code> &mdash; the spoken teaching of the loop &mdash; became the source of record. From it: <strong>Capture the core word</strong> (emotional payload, not topic) → <strong>Resonate &amp; confirm</strong> (mirror the feeling + seek "yes, exactly"; not advice, not parrot) → <strong>Draw out</strong> (open question, never yes/no) → recapture. The one thing to check is the outcome: <strong>did they feel heard?</strong>, read from their next turn. Captured in <a href="spec/agent-loop-principle.html">agent-loop-principle.html</a> and operationalized as the two-tier <a href="spec/rubric.html">rubric</a>. <code>SKILL.md</code> reconciled to match.</p>
 </div>
 
 <!-- ENTRY: panel -->
 <div class="entry finding">
   <div class="date">Design review</div>
   <div class="etitle">Five-researcher panel hardened the rubric &amp; plan <span class="kind finding">review</span></div>
-  <p>Personas of Rafailov, Tunstall, Bai, Steinhardt, and Lambert reviewed the rubric and plan. Load-bearing results now baked into the design: build DPO pairs from the <strong>criterion vector</strong> (margin ≥ 2× judge self-noise, discard ties), <strong>select checkpoints on held-out deepen_rate</strong> not the training rubric, add an <strong>independent held-out eval</strong> so "gap closed" is falsifiable, <strong>split verifiable vs. judged</strong> criteria, and <strong>gate persona diversity</strong> before generating data. A separate ruling set the <code>/dl-test</code> sampling policy: all-turns for the Phase-1 scorecard, stratified-by-bucket for scale, never-random for DPO pairs. Full reviews in <a href="rubric-review.md">rubric-review.md</a>.</p>
+  <p>Personas of Rafailov, Tunstall, Bai, Steinhardt, and Lambert reviewed the rubric and plan. Load-bearing results now baked into the design: build DPO pairs from the <strong>criterion vector</strong> (margin ≥ 2× judge self-noise, discard ties), <strong>select checkpoints on held-out deepen_rate</strong> not the training rubric, add an <strong>independent held-out eval</strong> so "gap closed" is falsifiable, <strong>split verifiable vs. judged</strong> criteria, and <strong>gate persona diversity</strong> before generating data. A separate ruling set the <code>/dl-test</code> sampling policy: all-turns for the Phase-1 scorecard, stratified-by-bucket for scale, never-random for DPO pairs. Full reviews in <a href="proposal/rubric-review.md">rubric-review.md</a>.</p>
 </div>
 
 <hr>

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>/dl-test — the evaluation harness</title>
-<link rel="stylesheet" href="apple-ml.css">
+<link rel="stylesheet" href="../apple-ml.css">
 <style>
   .stage { border: 1px solid var(--line-soft); border-radius: 16px; padding: 6px 24px 18px; margin: 22px 0; background: var(--bg); }
   .stage .n { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ver-bg); color: var(--accent); border: 1px solid var(--ver-bd); font-family: "SF Mono", ui-monospace, monospace; font-size: 14px; font-weight: 600; margin-right: 12px; vertical-align: middle; }
@@ -32,7 +32,7 @@
 <body>
 <main>
 <h1>/dl-test &mdash; the evaluation harness</h1>
-<p class="meta">How we turn the <a href="agent-loop-principle.html">agent-loop policy</a> and the <a href="rubric.html">rubric</a> into a running measurement: persona subagents hold conversations with a model, the logs are scored by Claude-as-judge, and the result is a per-model scorecard. Same instrument drives Phase-1 discrimination and Phase-2 training.</p>
+<p class="meta">How we turn the <a href="../spec/agent-loop-principle.html">agent-loop policy</a> and the <a href="../spec/rubric.html">rubric</a> into a running measurement: persona subagents hold conversations with a model, the logs are scored by Claude-as-judge, and the result is a per-model scorecard. Same instrument drives Phase-1 discrimination and Phase-2 training.</p>
 
 <hr>
 
@@ -88,7 +88,7 @@ model.reply(transcript)            &rarr; agent line 2<br>
 <!-- 3 -->
 <div class="stage">
   <p><span class="n">3</span><h2>Claude-as-judge scores the log &rarr; rubric result</h2></p>
-  <p>A separate pass. <strong>Claude-as-judge</strong> reads each agent turn <em>in context</em> and scores it against the <a href="rubric.html">rubric</a>. Per the rubric protocol it <strong>critiques before it scores, in the turn's language</strong> &mdash; the critique is auditable and doubles as the DPO rationale. Verifiable criteria (language, narrator-leak, question-cadence) are computed programmatically, not by the judge.</p>
+  <p>A separate pass. <strong>Claude-as-judge</strong> reads each agent turn <em>in context</em> and scores it against the <a href="../spec/rubric.html">rubric</a>. Per the rubric protocol it <strong>critiques before it scores, in the turn's language</strong> &mdash; the critique is auditable and doubles as the DPO rationale. Verifiable criteria (language, narrator-leak, question-cadence) are computed programmatically, not by the judge.</p>
 
   <h3>Eval schema &mdash; per agent turn</h3>
   <pre><code>{
@@ -160,10 +160,10 @@ for model in [ deep-listener, qwen3-4b, default-claude ]:<br>
 # full 3-way sweep → the Phase-1 scorecard
 /dl-test --sweep --personas N --conversations M
 </code></pre>
-<p><code>logs/</code> is runtime scratch, gitignored. The scorecard is what feeds <a href="roadmap-milestones.html">GATE 1</a>.</p>
+<p><code>logs/</code> is runtime scratch, gitignored. The scorecard is what feeds <a href="../roadmap-milestones.html">GATE 1</a>.</p>
 
 <hr>
-<p><small>Measures the policy in <a href="agent-loop-principle.html">agent-loop-principle.html</a> against the standard in <a href="rubric.html">rubric.html</a>. Personas: <code>agents/testers/</code>. Command: <code>commands/dl-test.md</code>. Plan: <a href="execution-plan.html">execution-plan.html</a> (T0 builds this).</small></p>
+<p><small>Measures the policy in <a href="../spec/agent-loop-principle.html">agent-loop-principle.html</a> against the standard in <a href="../spec/rubric.html">rubric.html</a>. Personas: <code>agents/testers/</code>. Command: <code>commands/dl-test.md</code>. Plan: <a href="../execution-plan.html">execution-plan.html</a> (T0 builds this).</small></p>
 
 </main>
 </body>

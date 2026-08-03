@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Automatic eval — two independent agents, nothing scripted</title>
-<link rel="stylesheet" href="apple-ml.css">
+<link rel="stylesheet" href="../apple-ml.css">
 <style>
   .principle { background: var(--ver-bg); border: 1px solid var(--ver-bd); border-radius: 14px; padding: 6px 22px 16px; margin: 22px 0; }
   .principle h3 { color: var(--accent); }
@@ -103,7 +103,7 @@ loop:<br>
 <p>Personas stay pure (trait + scenario); the reactive behavior is added once, uniformly, by the driver.</p>
 
 <h2>6. Then &mdash; and only then &mdash; judge</h2>
-<p>The judge (<a href="rubric.html">Claude-as-judge on the rubric</a>) runs as a <strong>separate pass</strong> over the finished, emergent transcript &mdash; it never wrote a line of it. Per-turn <code>per_criterion</code> scores + the <code>felt_heard</code> outcome (read from the persona's genuine next turn), as before.</p>
+<p>The judge (<a href="../spec/rubric.html">Claude-as-judge on the rubric</a>) runs as a <strong>separate pass</strong> over the finished, emergent transcript &mdash; it never wrote a line of it. Per-turn <code>per_criterion</code> scores + the <code>felt_heard</code> outcome (read from the persona's genuine next turn), as before.</p>
 
 <h2>What this changes</h2>
 <ul>
@@ -113,7 +113,7 @@ loop:<br>
 </ul>
 
 <hr>
-<p><small>Supersedes the one-shot generation used in earlier sweeps. Companion to <a href="dl-test-design.html">dl-test-design.html</a> (the harness), <a href="rubric.html">rubric.html</a> (the standard), <a href="agent-loop-principle.html">agent-loop-principle.html</a> (the policy). Personas: <code>agents/testers/</code>.</small></p>
+<p><small>Supersedes the one-shot generation used in earlier sweeps. Companion to <a href="dl-test-design.html">dl-test-design.html</a> (the harness), <a href="../spec/rubric.html">rubric.html</a> (the standard), <a href="../spec/agent-loop-principle.html">agent-loop-principle.html</a> (the policy). Personas: <code>agents/testers/</code>.</small></p>
 
 </main>
 </body>

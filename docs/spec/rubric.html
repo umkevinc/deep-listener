@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Rubric — quantifying the deep-listener policy</title>
-<link rel="stylesheet" href="apple-ml.css">
+<link rel="stylesheet" href="../apple-ml.css">
 <style>
   /* doc-specific components — Apple ML tokens from apple-ml.css */
   h2 .sign { font-family: "SF Mono", ui-monospace, monospace; }
@@ -200,7 +200,7 @@ violations  =  # count of policy violations — MUST be 0
 
 <!-- ============ 5. HOW THE RUBRIC DRIVES THE OBJECTIVE ============ -->
 <h2>5. How the rubric achieves the project objective</h2>
-<p>The rubric is not a standalone eval &mdash; it is the one instrument that carries the policy from a prompt into an <strong>on-device model</strong>. It appears at every stage of <a href="roadmap-milestones.html">the plan</a>:</p>
+<p>The rubric is not a standalone eval &mdash; it is the one instrument that carries the policy from a prompt into an <strong>on-device model</strong>. It appears at every stage of <a href="../roadmap-milestones.html">the plan</a>:</p>
 <table>
 <thead><tr><th>stage</th><th>rubric's role</th><th>which signal</th></tr></thead>
 <tbody>
@@ -225,7 +225,7 @@ independent   : CORROBORATES net_score &larr; different-family judge + swap test
 <p>The load-bearing checks are <strong>deepen_rate</strong> and the <strong>independent axis</strong>. Driving negatives to zero is trivial if the model says almost nothing &mdash; that fails deepen_rate. Net_score rising alone proves nothing &mdash; it must be corroborated by an eval the training loop never touched. Convergence is: positives <em>and</em> depth up, negatives to zero, <em>and</em> the independent axis agrees. That is the target the loop is tuned toward (Phase 1) and the exact signal the SFT&rarr;DPO pipeline trains on (Phase 2). See <a href="training-pipeline-sft-dpo.html">training-pipeline-sft-dpo.html</a>.</p>
 
 <hr>
-<p><small>Related: <a href="agent-loop-principle.html">agent-loop-principle.html</a> (the policy this defines) &middot; <a href="roadmap-milestones.html">roadmap-milestones.html</a> (strategy) &middot; <a href="execution-plan.html">execution-plan.html</a> (tasks). Policy source: <code>skills/deep-listener/SKILL.md</code>. Applied by <code>agents/testers/</code> + <code>commands/dl-test.md</code>.</small></p>
+<p><small>Related: <a href="agent-loop-principle.html">agent-loop-principle.html</a> (the policy this defines) &middot; <a href="../roadmap-milestones.html">roadmap-milestones.html</a> (strategy) &middot; <a href="../execution-plan.html">execution-plan.html</a> (tasks). Policy source: <code>skills/deep-listener/SKILL.md</code>. Applied by <code>agents/testers/</code> + <code>commands/dl-test.md</code>.</small></p>
 
 </main>
 </body>

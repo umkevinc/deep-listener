@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Eval result — run-0001: deep-listener vs. default Claude</title>
-<link rel="stylesheet" href="../proposal/apple-ml.css">
+<link rel="stylesheet" href="../apple-ml.css">
 <style>
   .headline { border-radius: 16px; padding: 18px 24px; margin: 22px 0; background: var(--pos-bg); border: 1px solid var(--pos-bd); }
   .headline .big { font-size: 22px; font-weight: 700; color: var(--pos); letter-spacing: -0.01em; }
@@ -30,7 +30,7 @@
 <body>
 <main>
 <h1>run-0001 — deep-listener vs. default Claude</h1>
-<p class="meta">First end-to-end <code>/dl-test</code> result. One persona (<code>undervalued-at-work</code>, en_US), 4 agent turns per arm, scored by Claude-as-judge on the <a href="../proposal/rubric.html">rubric</a>. No training — this measures the loop-as-prompt against a plain assistant.</p>
+<p class="meta">First end-to-end <code>/dl-test</code> result. One persona (<code>undervalued-at-work</code>, en_US), 4 agent turns per arm, scored by Claude-as-judge on the <a href="../spec/rubric.html">rubric</a>. No training — this measures the loop-as-prompt against a plain assistant.</p>
 
 <div class="headline">
   <div class="big">The loop wins on every axis.</div>
@@ -72,12 +72,12 @@
 <p>The judge's per-turn critiques capture it: for deep-listener, <em>"nails the payload — not credit but the ache of standing there feeling unseen"</em>; for default Claude, <em>"pep talk plus a full action plan &hellip; steamrolling the just-surfaced pain."</em></p>
 
 <h2>Reading</h2>
-<p>This is the strongest form of the <a href="../proposal/roadmap-milestones.html">Phase-1</a> signal: not "somewhat better," but a clean separation on the exact outcome that matters — <strong>does the person feel heard and open up?</strong> — before any training. It is evidence that the policy (<a href="../proposal/agent-loop-principle.html">the loop</a>) is worth distilling, and that the <a href="../proposal/rubric.html">rubric</a> + <a href="../proposal/dl-test-design.html">harness</a> discriminate.</p>
+<p>This is the strongest form of the <a href="../roadmap-milestones.html">Phase-1</a> signal: not "somewhat better," but a clean separation on the exact outcome that matters — <strong>does the person feel heard and open up?</strong> — before any training. It is evidence that the policy (<a href="../spec/agent-loop-principle.html">the loop</a>) is worth distilling, and that the <a href="../spec/rubric.html">rubric</a> + <a href="../proposal/dl-test-design.html">harness</a> discriminate.</p>
 
 <div class="caveat"><strong>Caveat — not yet powered.</strong> One persona, one language, 4 turns, single judge pass. This proves the harness works and the effect is real and large; it is not a statistically defensible number. The next step is a <strong>full sweep</strong> (all train personas &times; 4 languages &times; M conversations) to turn this into a powered result, with the held-out eval personas reserved for the independent check.</p>
 
 <hr>
-<p><small>Data: <code>data/raw/</code> + <code>data/scored/</code> + <code>data/scorecards/run-0001.json</code> (schema: <code>data/README.md</code>). Method: <a href="../proposal/dl-test-design.html">dl-test-design.html</a>. Journal: <a href="../proposal/research-journal.html">research-journal.html</a>.</small></p>
+<p><small>Data: <code>data/raw/</code> + <code>data/scored/</code> + <code>data/scorecards/run-0001.json</code> (schema: <code>data/README.md</code>). Method: <a href="../proposal/dl-test-design.html">dl-test-design.html</a>. Journal: <a href="../research-journal.html">research-journal.html</a>.</small></p>
 
 </main>
 </body>

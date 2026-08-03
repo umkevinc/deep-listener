@@ -92,7 +92,7 @@ thead th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(
 <p>The separation isn't one metric &mdash; it's the whole rubric moving together. deep-listener <em>resonates &amp; confirms</em> (100% vs 6%) and asks <em>open</em> questions (echo 53% vs 1%); default Claude <em>probes</em> (94%) and <em>advises</em> (86%). Every positive is up, every negative is down. The judge's critiques name it turn by turn (e.g. ja_JP: <em>&ldquo;核心を汲まず&hellip;コツ提供モードに直行&rdquo;</em> &mdash; "didn't catch the core, went straight to tip-giving mode").</p>
 
 <h2>8. The rubric (what's measured)</h2>
-<p>Two tiers, from <a href="../proposal/rubric.html">rubric.html</a>. Tier 1 is the loop's soul (rewarded); Tier 2 are defensive floors (penalized).</p>
+<p>Two tiers, from <a href="../spec/rubric.html">rubric.html</a>. Tier 1 is the loop's soul (rewarded); Tier 2 are defensive floors (penalized).</p>
 <table><thead><tr><th>tier</th><th>criterion</th><th>scores</th></tr></thead><tbody>
 <tr><td rowspan=3 style="vertical-align:top"><strong>Tier 1</strong><br><small>core</small></td><td class=metric>resonate_confirm</td><td>reflect + confirm the specific feeling &mdash; not advice, not parrot</td></tr>
 <tr><td class=metric>question_stance</td><td>+1 open · 0 none · &minus;1 closed / probe</td></tr>
@@ -110,5 +110,5 @@ thead th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(
 <div class=caveat><strong>Caveats.</strong> (1) <strong>Single judge, and it's Claude</strong> &mdash; scoring a Claude-based listener risks self-preference; the Phase-2 plan requires an independent, different-family judge on held-out personas. (2) <strong>The baseline is a deliberately plain assistant</strong> &mdash; the honest comparison for training will be Qwen+loop-prompt, not just naive default. (3) <strong>Ceiling effects:</strong> deep-listener's deepen_rate is 1.00 (nothing left to separate) &mdash; a harder persona set or longer conversations would add headroom. (4) <strong>~5 turns</strong> &mdash; no late-conversation bucket yet. (5) Single run, no seeds/error bars.</div>
 
 <hr>
-<p><small>Data: <code>data/raw/</code> + <code>data/scored/</code> + <code>data/scorecards/run-0002.json</code> (36 cells; schema <code>data/README.md</code>). Method: <a href="../proposal/dl-test-design.html">dl-test-design.html</a> · Policy: <a href="../proposal/agent-loop-principle.html">agent-loop-principle.html</a> · Rubric: <a href="../proposal/rubric.html">rubric.html</a> · Journal: <a href="../proposal/research-journal.html">research-journal.html</a>. Self-contained (inline styles).</small></p>
+<p><small>Data: <code>data/raw/</code> + <code>data/scored/</code> + <code>data/scorecards/run-0002.json</code> (36 cells; schema <code>data/README.md</code>). Method: <a href="../proposal/dl-test-design.html">dl-test-design.html</a> · Policy: <a href="../spec/agent-loop-principle.html">agent-loop-principle.html</a> · Rubric: <a href="../spec/rubric.html">rubric.html</a> · Journal: <a href="../research-journal.html">research-journal.html</a>. Self-contained (inline styles).</small></p>
 </main></body></html>
