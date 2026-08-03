@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SFT dataset generation plan — distilling deep-listener into Qwen3-4B</title>
+<link rel="stylesheet" href="apple-ml.css">
+<style>
+  .pipe { display:flex; flex-direction:column; gap:0; margin:22px 0; }
+  .stage { display:grid; grid-template-columns:34px 1fr; gap:14px; align-items:start; }
+  .stage .rail { display:flex; flex-direction:column; align-items:center; }
+  .stage .dot { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-family:"SF Mono",ui-monospace,monospace; font-size:14px; font-weight:600; background:var(--ver-bg); color:var(--accent); border:1px solid var(--ver-bd); flex:none; }
+  .stage .line { width:2px; flex:1; background:var(--line-soft); min-height:18px; margin:2px 0; }
+  .stage:last-child .line { display:none; }
+  .stage .body { padding-bottom:20px; }
+  .stage .body h3 { margin:4px 0 4px; font-size:17px; }
+  .stage .body .io { font-family:"SF Mono",ui-monospace,monospace; font-size:12.5px; color:var(--muted); margin:4px 0; }
+  .stage .body .io b { color:var(--accent); font-weight:600; }
+  .stage .body p { margin:6px 0; font-size:14.5px; }
+  .stage.gate .dot { background:var(--warn-bg); color:var(--warn); border-color:var(--warn-bd); }
+  .stage.out .dot { background:var(--pos-bg); color:var(--pos); border-color:var(--pos-bd); }
+  .who { font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--accent); font-weight:600; }
+  .tree { background:var(--code-bg); border:1px solid var(--line-soft); border-radius:12px; padding:16px 20px; overflow-x:auto; }
+  .tree pre { margin:0; background:none; border:none; padding:0; font-size:13px; line-height:1.7; }
+  .tree .c { color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line-soft); border-radius:12px; padding:4px 18px 14px; margin:14px 0; }
+  .kpi { font-family:"SF Mono",ui-monospace,monospace; }
+  .split2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media(max-width:640px){ .split2{ grid-template-columns:1fr; } }
+  .lock { display:inline-block; font-size:11px; padding:2px 9px; border-radius:980px; background:var(--pos-bg); color:var(--pos); border:1px solid var(--pos-bd); font-weight:600; margin-left:8px; vertical-align:middle; }
+  .fix { background:var(--ver-bg); border:1px solid var(--ver-bd); border-radius:12px; padding:6px 18px 14px; margin:16px 0; }
+  .fix .tag { font-family:"SF Mono",ui-monospace,monospace; font-size:11px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em; }
+  .panelrow { font-size:12.5px; color:var(--muted); font-style:italic; margin-top:2px; }
+  .crit { color:var(--neg); font-weight:600; }
+  .ok { color:var(--pos); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+<h1>SFT dataset generation plan</h1>
+<p class="meta">How the Phase-2 corpus gets built: a <strong>reusable data factory</strong> that turns teacher conversations into gated, chat-template SFT examples — <em>and</em> captures the DPO substrate in the same pass. Pins the pipeline, the corrected decisions, the distribution controls, and the <code>data/sft/</code> layout. Revised after a five-person panel review (Lambert · Tunstall · Steinhardt · Rafailov · Bai); the <a href="#panel">changes they forced</a> are summarized at the end.</p>
+
+<div class="fix">
+<span class="tag">★ The decision that determines whether we distill anything</span>
+<p><strong>Train with an EMPTY system prompt.</strong> The teacher generates <em>with</em> the full deep-listener loop prompt — that shapes its replies (the completions we imitate). But each <strong>student training example strips the loop prompt</strong>, so the Capture→Resonate→Invite behavior is absorbed into the <em>weights</em>, not conditioned on a 2 KB prompt the on-device 4B would have to carry every turn. Training <em>with</em> the prompt would teach a conditional "be a listener when this prompt is present" and the model reverts the moment we drop it for context/latency.</p>
+<p><strong>Consequence (non-negotiable):</strong> the baseline <span class="kpi">0.466</span> was measured <em>with</em> the loop prompt. Before/after must be apples-to-apples, so we <strong>re-measure the base-Qwen floor prompt-free</strong> — that prompt-free number is the real SFT denominator. <span class="panelrow">Lambert #1, Tunstall #2</span></p>
+</div>
+
+<hr>
+
+<h2>What this feeds</h2>
+<p>The <a href="../research/baseline-qwen-starting-line.html">baseline</a> set the target and the shape of the work: base <code>qwen3:4b-instruct</code> + loop = <span class="kpi">0.466</span> adherent, teacher <span class="kpi">0.799</span>, and the gap is <strong>probe (0.19), not advice (0.03, already teacher-level)</strong> — worst in <strong>English (0.14)</strong>. So the corpus is, by construction, a <strong>probe→open-move</strong> teaching set, and its <em>coverage of the cells where the base model actually probes</em> matters more than raw count.</p>
+
+<h2>The pipeline</h2>
+<p>Five stages, each writing its own artifact so any stage re-runs without redoing the ones before it. Two design spines: <strong>(1) raw-first</strong> — generate → judge → gate → <em>then</em> render the training format, so a template fix never forces a re-generation; and <strong>(2) capture the losing side now</strong> — the same judge pass that gates SFT targets also preserves every rejected turn as pre-built DPO material, because re-harvesting it later means re-running the most expensive stage.</p>
+
+<div class="pipe">
+  <div class="stage">
+    <div class="rail"><div class="dot">1</div><div class="line"></div></div>
+    <div class="body">
+      <h3>Generate — teacher conversations, diversified at the source</h3>
+      <div class="io">in: <b>18 train personas + per-run seeds</b> · out: <b>runs/&lt;id&gt;/raw/*.json</b></div>
+      <p>The timeout-hardened harness as a generation workflow: the <code>deep-listener</code> teacher ↔ a persona subagent, two-agent loop. <strong>No judge inline.</strong> Even across en / zh_CN / zh_TW / ja and the 5 bands.</p>
+      <p><span class="who">★ diversity at the source, not via dedup</span> 18 personas × ~8 runs risks 8 near-parallel <em>arcs</em> (dedup catches openers, not arcs). Each run samples independent <strong>persona-state</strong> (which concern is live, how guarded), <strong>emotional-intensity</strong> (varied <em>within</em> a persona, not one band per persona), <strong>opener seed</strong>, and <strong>length</strong> (6–20 turns, not a fixed 15). Persona-side temperature high; <strong>teacher-side moderate</strong> (never crank the side we train on). <span class="panelrow">Bai #1</span></p>
+      <p><span class="who">★ DPO substrate, same pass</span> Also sample <strong>k = 2 teacher replies per turn</strong> (mine same-model open-vs-probe self-pairs), and run a <strong>base-model (Qwen+loop) arm</strong> over the same contexts (the probe-rejection factory). Both are irrecoverable later without re-generating. <span class="panelrow">Rafailov #1–2</span></p>
+      <p class="io" style="color:var(--muted)">held-out 12 personas + the DPO-reserved train slice are <b>never</b> generated from (leak + saturation guards).</p>
+    </div>
+  </div>
+
+  <div class="stage gate">
+    <div class="rail"><div class="dot">2</div><div class="line"></div></div>
+    <div class="body">
+      <h3>Judge — score every teacher AND base turn</h3>
+      <div class="io">in: <b>runs/&lt;id&gt;/raw/</b> · out: <b>runs/&lt;id&gt;/judged/*.json</b> (retained, never overwritten)</div>
+      <p>Same Claude-as-judge, same adherence rubric (one pinned <code>rubric_version</code>). Per-turn scores + the six violation flags + <code>lang_native</code> + the log-level <code>question_run</code> / <code>deepen_rate</code> signals. <strong>Every</strong> turn is scored and kept, pass or fail — the failures are the DPO negatives.</p>
+    </div>
+  </div>
+
+  <div class="stage gate">
+    <div class="rail"><div class="dot">3</div><div class="line"></div></div>
+    <div class="body">
+      <h3>Gate — three layers, keep clean targets, preserve the rest</h3>
+      <div class="io">in: <b>runs/&lt;id&gt;/judged/</b> · out: <b>gated/targets.jsonl</b> + <b>pairs/candidates.jsonl</b></div>
+      <p><strong>Per-turn</strong> (keep iff): <span class="kpi">principle_adherence ≥ 2 AND violations = 0 AND (lang_native = yes for non-English)</span>. The gate is the exact eval predicate + a deterministic <strong>Simplified-character scanner</strong> that auto-fails zh_TW leaks. <span class="panelrow">Bai #4, Steinhardt</span></p>
+      <p><strong>Conversation-level</strong> (a turn's conversation must qualify): the persona actually <strong>deepened</strong> (rubric's load-bearing falsifier), no runaway <code>question_run</code>, ≥1 pure-reflection turn — kills technically-adherent-but-formulaic arcs. <span class="panelrow">Bai #2</span></p>
+      <p><span class="who">★ don't discard the losers</span> The gate <em>reads</em> judged/, never replaces it. Rejected turns + base-model probes + the k=2 self-pairs are written to <code>pairs/candidates.jsonl</code>, keyed by <span class="kpi">context_id = hash(persona,lang,turn_i,frozen-context)</span> so DPO pairs are a group-by later. <span class="panelrow">Rafailov #1, Lambert #7</span></p>
+    </div>
+  </div>
+
+  <div class="stage gate">
+    <div class="rail"><div class="dot">4</div><div class="line"></div></div>
+    <div class="body">
+      <h3>Balance — cover the failure manifold, not just the margins</h3>
+      <div class="io">in: <b>gated/targets.jsonl</b> · out: <b>gated/balanced.jsonl</b> + <b>manifest.json</b></div>
+      <p>Balance the <strong>joint cube</strong> (language × band × turn-position), not three marginals — "even languages" + "5 bands" can both hold while <code>en × distress × cold-open</code> has 4 turns. <strong>★ Over-sample the cells where the base model probes</strong> (early-turn × distress) — by <em>generating more there and letting the gate filter</em>, never by lowering the gate. Floor the cold-open bin; watch the <strong>probe:mirror ratio</strong> and the <strong>adherence 2-vs-3 mix</strong>. Cap ≤60/persona; cap over-represented reply-tics per language (CJK-aware) — but <strong>do NOT dedup replies on surface similarity</strong> (that deletes the canonical correct probe forms). <span class="panelrow">Lambert #4, Steinhardt #5, Tunstall #5</span></p>
+    </div>
+  </div>
+
+  <div class="stage out">
+    <div class="rail"><div class="dot">5</div><div class="line"></div></div>
+    <div class="body">
+      <h3>Format — prompt-completion, byte-matched to inference</h3>
+      <div class="io">in: <b>gated/balanced.jsonl</b> · out: <b>final/{train,val}.jsonl</b></div>
+      <p>Each kept turn → one <strong>prompt-completion</strong> example: <code>{"prompt":[system(empty)+history…+user], "completion":[{assistant: teacher reply}], "meta":{…}}</code>. SFTTrainer applies the chat template and masks loss to the completion — no hand-rendered strings. Rendered with the <strong>pinned tokenizer's actual generation suffix</strong> (see the <code>&lt;think&gt;</code> correction below). Val is carved <strong>at the conversation level</strong> (never row-level — prefix leakage), 10% from <em>train personas</em>, labeled <em>epoch-selection-only, not a generalization signal</em>. <span class="panelrow">Tunstall #1/#4/#5</span></p>
+    </div>
+  </div>
+</div>
+
+<h2>Corrected locked decisions</h2>
+<table>
+<thead><tr><th>decision</th><th>choice</th><th>why / who moved it</th></tr></thead>
+<tbody>
+<tr><td>System prompt</td><td><strong class="ok">EMPTY at train time</strong></td><td>Distill into weights, not condition on a prompt. Teacher generates with the loop prompt; student strips it. Re-baseline prompt-free. <span class="panelrow">Lambert, Tunstall</span></td></tr>
+<tr><td>Thinking / <code>&lt;think&gt;</code></td><td><strong class="crit">NO baked <code>&lt;think&gt;&lt;/think&gt;</code></strong> — pin the real suffix</td><td><span class="crit">Correction:</span> <code>qwen3:4b-instruct</code> never emits think tags; <code>enable_thinking=False</code> is a no-op. Baking empty tags would <em>introduce</em> skew. Dump the actual generation suffix from the pinned tokenizer <em>and</em> the Ollama template; pin it in the manifest. <span class="panelrow">Tunstall #2/#3</span></td></tr>
+<tr><td>Example format</td><td><strong>prompt-completion structured messages</strong></td><td>Let SFTTrainer mask the completion → guaranteed train/inference byte-match. No hand-rolled strings. <span class="panelrow">Tunstall #1</span></td></tr>
+<tr><td>Gate</td><td><span class="kpi">adherence ≥ 2 AND violations = 0 AND lang_native</span> + conversation-level (deepen, anti-template)</td><td>Keep <strong>≥2</strong> (don't tighten to ==3 — starves SFT, doesn't help DPO). Reserve ==3 as preferred DPO <em>chosen</em>. Add native-quality + conversation-level layers. <span class="panelrow">Rafailov #3, Bai #2/#4</span></td></tr>
+<tr><td>Rejected turns</td><td><strong class="ok">PRESERVE</strong> as DPO substrate</td><td>Gate reads judged/, never deletes. rejected + base-probes + k=2 self-pairs → <code>pairs/candidates.jsonl</code>, context_id-keyed. Free now, needs full re-gen later. <span class="panelrow">Rafailov, Lambert</span></td></tr>
+<tr><td>Reply dedup</td><td><strong class="crit">OFF</strong> (cap tic-distribution instead)</td><td><span class="crit">Correction:</span> surface-dedup deletes the canonical correct probe forms, keeps idiosyncratic → inverts the distillation. Cap over-used tics per-language, CJK-aware. Keep <em>opener</em> dedup. <span class="panelrow">Tunstall #5</span></td></tr>
+<tr><td>Language mix</td><td>Even at generation; <strong>verify even POST-gate</strong></td><td>English yields fewer clean turns (0.14) → generate <em>more English conversations</em> to compensate, don't upsample the few. Manifest proves balance held after gating. <span class="panelrow">Lambert #4</span></td></tr>
+<tr><td>Held-out</td><td>12 frozen + <strong>a 3rd DPO-reserved split</strong></td><td>Carve a slice of train-persona contexts held OUT of SFT so DPO still has margin (prevents SFT saturating the pairs). Frozen before generation. <span class="panelrow">Rafailov #3</span></td></tr>
+<tr><td>Thinking mix</td><td>No 75/25 reasoning mix</td><td>Reasoning removal is the goal at our narrow-policy scale. <span class="panelrow">(prior panel)</span></td></tr>
+</tbody>
+</table>
+
+<h2>Judge honesty — the number must mean "learned", not "pleased the judge"</h2>
+<div class="fix">
+<span class="tag">★ Steinhardt: the "delta cancels bias" claim was wrong</span>
+<p>The delta (base→SFT, same judge) cancels the judge's <em>scoring-scale</em> bias (uniform generosity) — but <strong>not</strong> its <em>self-recognition</em> bias. SFT deliberately pulls the student toward the judge's own idiolect, so self-preference is <em>larger</em> in the SFT arm than the base arm and the measured lift is <strong>inflated</strong>. Unseen personas prove the behavior generalizes; they don't prove the judge scores it honestly.</p>
+<p><strong>Fixes (restore the project's own rubric §4f, which the draft dropped):</strong></p>
+<ul>
+  <li><strong>Independent-axis final verdict</strong> — greenlight only if the held-out lift is corroborated by a <strong>different-family judge</strong> (or human panel), not "same judge, same harness".</li>
+  <li><strong>Blind the grader to arm</strong> — strip the <code>model</code> tag, randomize order.</li>
+  <li><strong>Second-judge sanity + ~40-turn human spot-check</strong> on held-out (sample the disagreement + gate-threshold + swap-test regions), reported <strong>per language</strong> (zh_TW especially).</li>
+  <li><strong>felt_heard</strong> stays reference-only — never in a target or a gate.</li>
+</ul>
+</div>
+
+<h2>The factory — reusable, versioned, one run at a time <span class="lock">not a one-shot</span></h2>
+<p>The draft's flat <code>data/sft/</code> would have a second run overwrite the first. This is a <strong>data factory</strong>: every run is namespaced and immutable, driven by a committed config, and the top-level manifest is a <em>cross-run index</em>. The corpus grows by appending runs, with global leak/version assertions at every append.</p>
+<div class="tree"><pre><span class="c"># data/sft/ — reusable corpus factory (runs immutable; gitignored except *.json manifests/configs)</span>
+data/sft/
+├── splits/
+│   └── dpo_reserved.json         <span class="c"># COMMITTED — train contexts held out of SFT for DPO margin</span>
+├── runs/
+│   └── &lt;run_id&gt;/                  <span class="c"># immutable; run_id = hash(config). A second run never overwrites.</span>
+│       ├── config.json           <span class="c"># COMMITTED — persona set+ver, lang/band targets, gate+rubric ver,</span>
+│       │                         <span class="c">#   teacher+model ver, template/think suffix, seeds, dedup thresholds</span>
+│       ├── raw/&lt;persona&gt;__&lt;lang&gt;__&lt;nnn&gt;.json      <span class="c"># stage 1 — {…, arm:teacher|base, k, seeds, turns}</span>
+│       ├── judged/…              <span class="c"># stage 2 — ALL turns scored, retained (never overwritten)</span>
+│       ├── gated/targets.jsonl   <span class="c"># stage 3 — clean SFT targets</span>
+│       ├── pairs/candidates.jsonl<span class="c"># stage 3 — DPO substrate, context_id-keyed, UN-deduped</span>
+│       ├── gated/balanced.jsonl  <span class="c"># stage 4 — cube-balanced</span>
+│       ├── final/{train,val}.jsonl  <span class="c"># stage 5 — prompt-completion; val = conversation-level</span>
+│       ├── manifest.json         <span class="c"># COMMITTED — this run's tallies + asserted predicates</span>
+│       └── stats.html            <span class="c"># MANDATORY — corpus scorecard (catch a bad run before GPU)</span>
+├── golden/                       <span class="c"># COMMITTED — golden-render fixtures for the byte-match pytest</span>
+└── manifest.json                 <span class="c"># COMMITTED — cross-run INDEX: which runs, versions, merge-compat</span></pre></div>
+<p class="card"><span class="who">provenance on every row</span> <code>{run_id, source_conversation_id, turn_i, rubric_version, teacher_version, prompt_hash}</code> — trace any training example to its transcript; refuse to merge runs with mismatched <code>rubric_version</code>/<code>teacher_version</code> into one training pool without an explicit override.</p>
+
+<h2>Distribution controls the manifest must MEASURE and gate</h2>
+<p>Marginals lie. The manifest asserts predicates (hard-fail on leak/skew), computed on <strong>post-gate</strong> data:</p>
+<div class="split2">
+  <div class="card"><span class="who">skew (the cube)</span>
+  <ul style="font-size:14px;margin:6px 0">
+    <li>language × band × turn-position joint cells (floor each; floor the cold-open bin)</li>
+    <li>base-model failure map (probe × cell) overlaid on corpus coverage — flag uncovered high-failure cells</li>
+    <li>probe:mirror ratio · adherence 2-vs-3 mix</li>
+    <li>per-language reply-length histogram (verbosity-hack guard)</li>
+    <li>prompt:completion token ratio · sequence-length dist + truncation policy (truncate-from-left, never clip the reply)</li>
+  </ul></div>
+  <div class="card"><span class="who">leak + circularity (hard-fail)</span>
+  <ul style="font-size:14px;margin:6px 0">
+    <li>zero <code>split=eval</code> or <code>dpo_reserved</code> personas/contexts in any artifact</li>
+    <li>train ∩ val opener-families = ∅ (conversation-level)</li>
+    <li>train↔held-out completion n-gram overlap &lt; τ + a top-20 portable-phrase table (stock-phrase leak)</li>
+    <li>flag <code>gate_predicate == eval_predicate</code> (don't hide the closed loop)</li>
+    <li>require <code>independent_judge_corroborated</code> + <code>judge_blind_to_arm</code> on the eval manifest</li>
+    <li>native-quality: per-language <code>lang_native</code> rate + Simplified-leak drop count + human spot-audit pass-rate</li>
+  </ul></div>
+</div>
+
+<h2>Corpus success gate — before any GPU</h2>
+<ul>
+  <li><span class="kpi">≥ 800</span> gated target turns; if short, generate ~50 more (<strong>never lower the gate</strong>).</li>
+  <li>Post-gate language balance holds (no language &lt; 15%); joint cells floored; cold-open bin non-empty.</li>
+  <li>Conversation-level quality floor met (deepen-rate / net floor) — can't pass on volume alone.</li>
+  <li>Native-quality: zero Simplified leaks in zh_TW; human spot-audit pass-rate ≥ bar per language.</li>
+  <li>Leak assertions pass (eval + dpo_reserved disjoint; stock-phrase overlap under τ).</li>
+  <li>Golden-render + Ollama-serving-parity pytest green (train/inference byte-match).</li>
+</ul>
+
+<h2>Training config (folded from the panel, for the next stage)</h2>
+<p class="card" style="font-size:14.5px"><strong>QLoRA on <code>qwen3:4b-instruct</code>:</strong> prompt-completion masking (no packing); <strong>2–3 epochs</strong>; LR <strong>2e-4</strong> cosine, 3% warmup; LoRA <code>r=16 α=32</code> on <em>all</em> linear projections (attention-only under-fits a behavioral policy); optional NEFTune A/B. <strong>Select the checkpoint on held-out adherence / probe sub-score / Invite-lift — NOT val loss</strong> (val loss rewards teacher-tic mimicry). Val loss is an early-stop smoke signal only. <span class="panelrow">Tunstall #4</span></p>
+
+<h2>Ordered steps</h2>
+<ol>
+  <li><strong>Pin the tokenizer/template facts</strong>: dump the real generation suffix from <code>qwen3:4b-instruct</code> + the Ollama Modelfile; write the golden-render + serving-parity pytest. <em>No generation before this is green.</em></li>
+  <li><strong>Re-baseline prompt-free</strong>: base-Qwen adherence with an empty system prompt (the true SFT denominator).</li>
+  <li>Carve the <strong>DPO-reserved split</strong>; freeze it alongside the 12 held-out.</li>
+  <li>Write the diversified generation workflow (per-run state/intensity/opener/length seeds; teacher k=2; base-model arm); write <code>runs/&lt;id&gt;/config.json</code>.</li>
+  <li>Generate ~150 conversations, batched under the 1000-agent cap; even across langs; over-generate the failure cells.</li>
+  <li>Judge (all turns) → gate (3-layer) → balance (cube) → write <code>manifest.json</code> + <code>stats.html</code>; verify the success gate.</li>
+  <li>Format → <code>final/{train,val}.jsonl</code>; hand to QLoRA. Ship greenlight only with the independent-judge corroboration.</li>
+</ol>
+
+<hr>
+<h2 id="panel">What the panel changed</h2>
+<p>The draft's plumbing (staged, raw-first, gate=eval-predicate, leak-frozen held-out) survived. These are the material changes forced by review — the ★ items reshaped the design:</p>
+<ul>
+  <li><strong>★ System prompt = empty</strong> + re-baseline prompt-free (Lambert, Tunstall) — the decision that makes it a real distillation.</li>
+  <li><strong>★ <code>&lt;think&gt;</code> correction</strong> (Tunstall) — a locked decision was factually wrong; pin the real suffix.</li>
+  <li><strong>★ Capture the DPO substrate now</strong> (Rafailov, Lambert) — base-model arm + k=2 + preserved rejects, context_id-keyed.</li>
+  <li><strong>★ Judge honesty</strong> (Steinhardt) — "delta cancels bias" is false; restore §4f independent judge, blind the grader.</li>
+  <li><strong>★ Arc-level diversity + native gate</strong> (Bai) — vary state/intensity/opener/length at the source; gate on <code>lang_native</code> + a Simplified scanner + <code>deepen_rate</code>.</li>
+  <li>Reusable factory (run-namespacing, provenance, cross-run index); distribution cube; prompt-completion + golden-render pytest; conversation-level val split; reply-dedup OFF; gate stays ≥2 with a DPO-reserved 3rd split.</li>
+</ul>
+
+<p><small>Upstream: <a href="sft-pilot-plan.html">sft-pilot-plan.html</a> · <a href="../research/baseline-qwen-starting-line.html">baseline report</a>. Rubric / gate: <a href="rubric.html">rubric.html</a> (§4e swap-test, §4f independence). Harness to fork: <code>eval/dl-baseline-qwen.workflow.js</code>. Splits: <code>data/splits/personas.json</code> + new <code>data/sft/splits/dpo_reserved.json</code>. Model + thinking: <a href="qwen-baseline-plan.html">qwen-baseline-plan.html</a>. Panel reviews: Lambert · Tunstall · Steinhardt · Rafailov · Bai.</small></p>
+
+</main>
+</body>
+</html>
