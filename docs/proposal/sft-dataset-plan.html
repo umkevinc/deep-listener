@@ -106,11 +106,33 @@
   </div>
 </div>
 
+<h2>Locked sizing <span class="lock">panel-designed</span></h2>
+<p>Sized by the panel (Lambert · Bai · Rafailov) from the measured baseline, then reconciled. The apparent 18-vs-40 disagreement dissolved once it was clear they answered two questions: <strong>SFT wants arc <em>diversity</em></strong> (many distinct personas, few conversations each — Bai/Lambert) while <strong>DPO wants <em>volume</em> of hard-negative contrasts</strong> (Rafailov). <strong>User decisions:</strong> (1) <strong>SFT-pilot scope now</strong> — capture DPO pairs opportunistically from the same pass, run a dedicated DPO-substrate campaign later if SFT greenlights; (2) <strong>40 train personas</strong> (Bai's arc-diversity number: 4-conversations-per-persona cap + 2-personas-per-cell floor).</p>
+
+<table>
+<thead><tr><th>locale</th><th>base adherent</th><th>train personas</th><th>convs (×4)</th><th>~clean SFT turns</th></tr></thead>
+<tbody>
+<tr><td>en_US <span class="crit">(weakest)</span></td><td class="kpi">0.14</td><td><strong>15</strong></td><td>60</td><td class="kpi">~370</td></tr>
+<tr><td>zh_CN</td><td class="kpi">0.39</td><td>10</td><td>40</td><td class="kpi">~290</td></tr>
+<tr><td>zh_TW</td><td class="kpi">0.67</td><td>11</td><td>44</td><td class="kpi">~335</td></tr>
+<tr><td>ja_JP</td><td class="kpi">0.67</td><td>10</td><td>40</td><td class="kpi">~305</td></tr>
+<tr style="font-weight:600;border-top:2px solid var(--line)"><td>TOTAL</td><td>—</td><td>46</td><td>184</td><td class="kpi">~1,300 → ~990 after conv-gate + balance</td></tr>
+</tbody>
+</table>
+<div class="split2">
+  <div class="card"><span class="who">personas — write 28 new</span>
+  <p style="font-size:14px;margin:6px 0">Have 18 train (en 5 / zh_CN 4 / zh_TW 5 / ja 4). Target 46 → <strong>write 28 new</strong>: <strong>+10 en_US</strong>, +6 zh_CN, <strong>+6 zh_TW, +6 ja_JP</strong>. English leads (weakest cell 0.14, lowest gate yield — would starve post-gate under an even split); <strong>zh_TW and ja bumped to +6 each</strong> for fuller Traditional-Chinese and Japanese coverage. The 12 eval personas stay frozen and disjoint (30 total → <strong>58 total</strong> after authoring).</p></div>
+  <div class="card"><span class="who">turns — varied length, no dead tail</span>
+  <p style="font-size:14px;margin:6px 0">Sample length per conversation: <strong>30% short (6–8)</strong>, <strong>50% mid (10–14)</strong>, <strong>20% long (16–20)</strong> → avg <strong>~12 turns</strong>. <strong>Stop when the persona flattens</strong> (2 flat/guarded turns) — a dead tail past the natural end is anti-signal (it's where the loop probes to stay alive). ~7 gated turns/conversation at the 69.5% yield.</p></div>
+</div>
+<p class="card" style="font-size:14px"><span class="who">locales — exactly 4, sized separately</span> <strong>en_US · zh_CN · zh_TW · ja_JP.</strong> zh_CN and zh_TW are <strong>distinct locales</strong> (28-pt adherent gap, Simplified vs Traditional) — separate persona sets, pair quotas, and lang-match gates. <strong>No en_GB / zh_HK / ja-regional in the pilot</strong> — those are register deltas the loop is robust to; fix the 0.14 English floor and the intra-Chinese gap first (depth before breadth). <span class="panelrow">Rafailov</span></p>
+<p class="card" style="font-size:14px"><span class="who">DPO substrate — opportunistic now, dedicated later</span> The SFT pass still runs the base-model arm + k=2 teacher samples, yielding <strong>~1,500 DPO candidate pairs for free</strong> (context_id-keyed). We do <em>not</em> chase Rafailov's full ~2,400-pair / ~1,200-conversation target now — that ~15× larger run waits until SFT greenlights. <strong>Caveat (Rafailov):</strong> base-model probe replies are <em>perishable</em> (regenerating post-fine-tune is impossible), so the dedicated DPO campaign, if it happens, must run against a <em>pristine</em> base checkpoint.</p>
+
 <h2>Corrected locked decisions</h2>
 <table>
 <thead><tr><th>decision</th><th>choice</th><th>why / who moved it</th></tr></thead>
 <tbody>
-<tr><td>System prompt</td><td><strong class="ok">EMPTY at train time</strong></td><td>Distill into weights, not condition on a prompt. Teacher generates with the loop prompt; student strips it. Re-baseline prompt-free. <span class="panelrow">Lambert, Tunstall</span></td></tr>
+<tr><td>System prompt</td><td><strong class="ok">EMPTY at train time ✓ user-confirmed</strong></td><td>Distill into weights, not condition on a prompt. Teacher generates with the loop prompt; student strips it. Re-baseline prompt-free. <span class="panelrow">Lambert, Tunstall — locked by user</span></td></tr>
 <tr><td>Thinking / <code>&lt;think&gt;</code></td><td><strong class="crit">NO baked <code>&lt;think&gt;&lt;/think&gt;</code></strong> — pin the real suffix</td><td><span class="crit">Correction:</span> <code>qwen3:4b-instruct</code> never emits think tags; <code>enable_thinking=False</code> is a no-op. Baking empty tags would <em>introduce</em> skew. Dump the actual generation suffix from the pinned tokenizer <em>and</em> the Ollama template; pin it in the manifest. <span class="panelrow">Tunstall #2/#3</span></td></tr>
 <tr><td>Example format</td><td><strong>prompt-completion structured messages</strong></td><td>Let SFTTrainer mask the completion → guaranteed train/inference byte-match. No hand-rolled strings. <span class="panelrow">Tunstall #1</span></td></tr>
 <tr><td>Gate</td><td><span class="kpi">adherence ≥ 2 AND violations = 0 AND lang_native</span> + conversation-level (deepen, anti-template)</td><td>Keep <strong>≥2</strong> (don't tighten to ==3 — starves SFT, doesn't help DPO). Reserve ==3 as preferred DPO <em>chosen</em>. Add native-quality + conversation-level layers. <span class="panelrow">Rafailov #3, Bai #2/#4</span></td></tr>
