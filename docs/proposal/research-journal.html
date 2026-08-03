@@ -59,6 +59,18 @@
 
 <hr>
 
+<!-- ENTRY: SFT experiment #1 locked -->
+<div class="entry win">
+  <div class="date">Phase 2 · SFT experiment #1 locked</div>
+  <div class="etitle">SFT dataset plan signed off — 46 personas, ~990 turns, empty-prompt distillation <span class="kind win">locked</span></div>
+  <p>The Phase-2 SFT dataset generation plan is <strong>locked as experiment #1 (<code>sft-exp-001</code>)</strong> after a five-person panel review (Lambert · Tunstall · Steinhardt · Rafailov · Bai) and user sign-off. It's the first of many — the run-namespaced factory exists so experiment #2 can vary the knobs from the same pipeline. Doc: <a href="../experiments/sft-exp-001/dataset-plan.html">experiments/sft-exp-001/dataset-plan.html</a> (moved out of the overloaded <code>proposal/</code> into a new <code>docs/experiments/</code> tree).</p>
+  <p><strong>The four review-forced ★ decisions:</strong> (1) <strong>train with an EMPTY system prompt</strong> — distill into weights, not condition on the loop prompt; re-baseline base-Qwen prompt-free (the current 0.466 was measured <em>with</em> the prompt). (2) <strong>No baked <code>&lt;think&gt;&lt;/think&gt;</code></strong> — <code>qwen3:4b-instruct</code> never emits them; a prior "locked" decision was factually wrong. (3) <strong>Capture the DPO substrate in the same pass</strong> (base-model arm + k=2 teacher samples + preserved rejects, context_id-keyed) — base probes are perishable. (4) <strong>Judge honesty</strong> — "delta cancels bias" is false (self-recognition bias inflates the lift); restore the rubric's §4f independent/human judge and blind the grader.</p>
+  <p><strong>Locked sizing</strong> (panel-designed, reconciled): <strong>46 train personas</strong> — write <strong>28 new</strong> (10 en / 6 zh_CN / 6 zh_TW / 6 ja), English-heavy because it's the weakest cell (0.14) with the lowest gate yield; user bumped zh_TW &amp; ja to +6 each. <strong>184 conversations</strong> × ~12-turn varied length (30/50/20 short/mid/long, stop-when-flat) → <strong>~990 clean SFT turns</strong> (clears the 800 floor). 4 locales exactly (zh_CN ≠ zh_TW, sized separately; no en_GB/zh_HK yet). The 18-vs-40 panel split dissolved once it was clear <strong>SFT wants arc <em>diversity</em></strong> (many personas, few convs each) while <strong>DPO wants <em>volume</em></strong> of hard-negative contrasts — two sub-corpora, not a contradiction.</p>
+  <p><strong>Build order:</strong> pin tokenizer/template facts + golden-render pytest → re-baseline prompt-free → write 28 personas → diversified generation workflow → generate → judge → gate → balance → format.</p>
+</div>
+
+<hr>
+
 <!-- ENTRY: the base-Qwen baseline result -->
 <div class="entry win">
   <div class="date">Phase 2 · baseline result</div>

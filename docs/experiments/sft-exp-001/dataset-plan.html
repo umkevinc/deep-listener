@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SFT dataset generation plan — distilling deep-listener into Qwen3-4B</title>
-<link rel="stylesheet" href="apple-ml.css">
+<link rel="stylesheet" href="../../proposal/apple-ml.css">
 <style>
   .pipe { display:flex; flex-direction:column; gap:0; margin:22px 0; }
   .stage { display:grid; grid-template-columns:34px 1fr; gap:14px; align-items:start; }
@@ -40,6 +40,10 @@
 <h1>SFT dataset generation plan</h1>
 <p class="meta">How the Phase-2 corpus gets built: a <strong>reusable data factory</strong> that turns teacher conversations into gated, chat-template SFT examples — <em>and</em> captures the DPO substrate in the same pass. Pins the pipeline, the corrected decisions, the distribution controls, and the <code>data/sft/</code> layout. Revised after a five-person panel review (Lambert · Tunstall · Steinhardt · Rafailov · Bai); the <a href="#panel">changes they forced</a> are summarized at the end.</p>
 
+<div style="background:var(--pos-bg);border:1px solid var(--pos-bd);border-radius:12px;padding:12px 18px;margin:18px 0;font-size:15px;color:var(--pos)">
+<strong>🔒 LOCKED — 2026-08-02 · Experiment #1 (<code>sft-exp-001</code>).</strong> Plan + sizing approved. This is the <strong>first SFT experiment</strong> — the sizing, gate thresholds, and per-locale split are a deliberate <em>first run</em> to be measured and iterated; the run-namespaced factory exists precisely so experiment #2 can vary them from the same pipeline. Build order: (1) pin tokenizer/template facts + golden-render pytest (no generation before green) → (2) re-baseline base-Qwen <em>prompt-free</em> → (3) write 28 new personas (10 en / 6 zh_CN / 6 zh_TW / 6 ja) → (4) diversified generation workflow → (5) generate → judge → gate → balance → format. Changing sizing or the gate predicate mid-experiment requires bumping <code>rubric_version</code> and re-locking; deliberate changes for experiment #2 are a new <code>run_id</code>, not a re-lock.
+</div>
+
 <div class="fix">
 <span class="tag">★ The decision that determines whether we distill anything</span>
 <p><strong>Train with an EMPTY system prompt.</strong> The teacher generates <em>with</em> the full deep-listener loop prompt — that shapes its replies (the completions we imitate). But each <strong>student training example strips the loop prompt</strong>, so the Capture→Resonate→Invite behavior is absorbed into the <em>weights</em>, not conditioned on a 2 KB prompt the on-device 4B would have to carry every turn. Training <em>with</em> the prompt would teach a conditional "be a listener when this prompt is present" and the model reverts the moment we drop it for context/latency.</p>
@@ -49,7 +53,7 @@
 <hr>
 
 <h2>What this feeds</h2>
-<p>The <a href="../research/baseline-qwen-starting-line.html">baseline</a> set the target and the shape of the work: base <code>qwen3:4b-instruct</code> + loop = <span class="kpi">0.466</span> adherent, teacher <span class="kpi">0.799</span>, and the gap is <strong>probe (0.19), not advice (0.03, already teacher-level)</strong> — worst in <strong>English (0.14)</strong>. So the corpus is, by construction, a <strong>probe→open-move</strong> teaching set, and its <em>coverage of the cells where the base model actually probes</em> matters more than raw count.</p>
+<p>The <a href="../../research/baseline-qwen-starting-line.html">baseline</a> set the target and the shape of the work: base <code>qwen3:4b-instruct</code> + loop = <span class="kpi">0.466</span> adherent, teacher <span class="kpi">0.799</span>, and the gap is <strong>probe (0.19), not advice (0.03, already teacher-level)</strong> — worst in <strong>English (0.14)</strong>. So the corpus is, by construction, a <strong>probe→open-move</strong> teaching set, and its <em>coverage of the cells where the base model actually probes</em> matters more than raw count.</p>
 
 <h2>The pipeline</h2>
 <p>Five stages, each writing its own artifact so any stage re-runs without redoing the ones before it. Two design spines: <strong>(1) raw-first</strong> — generate → judge → gate → <em>then</em> render the training format, so a template fix never forces a re-generation; and <strong>(2) capture the losing side now</strong> — the same judge pass that gates SFT targets also preserves every rejected turn as pre-built DPO material, because re-harvesting it later means re-running the most expensive stage.</p>
@@ -59,9 +63,9 @@
     <div class="rail"><div class="dot">1</div><div class="line"></div></div>
     <div class="body">
       <h3>Generate — teacher conversations, diversified at the source</h3>
-      <div class="io">in: <b>18 train personas + per-run seeds</b> · out: <b>runs/&lt;id&gt;/raw/*.json</b></div>
-      <p>The timeout-hardened harness as a generation workflow: the <code>deep-listener</code> teacher ↔ a persona subagent, two-agent loop. <strong>No judge inline.</strong> Even across en / zh_CN / zh_TW / ja and the 5 bands.</p>
-      <p><span class="who">★ diversity at the source, not via dedup</span> 18 personas × ~8 runs risks 8 near-parallel <em>arcs</em> (dedup catches openers, not arcs). Each run samples independent <strong>persona-state</strong> (which concern is live, how guarded), <strong>emotional-intensity</strong> (varied <em>within</em> a persona, not one band per persona), <strong>opener seed</strong>, and <strong>length</strong> (6–20 turns, not a fixed 15). Persona-side temperature high; <strong>teacher-side moderate</strong> (never crank the side we train on). <span class="panelrow">Bai #1</span></p>
+      <div class="io">in: <b>46 train personas + per-run seeds</b> · out: <b>runs/&lt;id&gt;/raw/*.json</b></div>
+      <p>The timeout-hardened harness as a generation workflow: the <code>deep-listener</code> teacher ↔ a persona subagent, two-agent loop. <strong>No judge inline.</strong> ~4 conversations/persona across en / zh_CN / zh_TW / ja and the 5 bands (see Locked sizing).</p>
+      <p><span class="who">★ diversity at the source, not via dedup</span> Capping at <strong>~4 conversations/persona</strong> (not 8) avoids near-parallel <em>arcs</em> (dedup catches openers, not arcs) — the reason the persona base is 46, not 18. Each run samples independent <strong>persona-state</strong> (which concern is live, how guarded), <strong>emotional-intensity</strong> (varied <em>within</em> a persona, not one band per persona), <strong>opener seed</strong>, and <strong>length</strong> (6–20 turns, not a fixed 15). Persona-side temperature high; <strong>teacher-side moderate</strong> (never crank the side we train on). <span class="panelrow">Bai #1</span></p>
       <p><span class="who">★ DPO substrate, same pass</span> Also sample <strong>k = 2 teacher replies per turn</strong> (mine same-model open-vs-probe self-pairs), and run a <strong>base-model (Qwen+loop) arm</strong> over the same contexts (the probe-rejection factory). Both are irrecoverable later without re-generating. <span class="panelrow">Rafailov #1–2</span></p>
       <p class="io" style="color:var(--muted)">held-out 12 personas + the DPO-reserved train slice are <b>never</b> generated from (leak + saturation guards).</p>
     </div>
@@ -237,7 +241,7 @@ data/sft/
   <li>Reusable factory (run-namespacing, provenance, cross-run index); distribution cube; prompt-completion + golden-render pytest; conversation-level val split; reply-dedup OFF; gate stays ≥2 with a DPO-reserved 3rd split.</li>
 </ul>
 
-<p><small>Upstream: <a href="sft-pilot-plan.html">sft-pilot-plan.html</a> · <a href="../research/baseline-qwen-starting-line.html">baseline report</a>. Rubric / gate: <a href="rubric.html">rubric.html</a> (§4e swap-test, §4f independence). Harness to fork: <code>eval/dl-baseline-qwen.workflow.js</code>. Splits: <code>data/splits/personas.json</code> + new <code>data/sft/splits/dpo_reserved.json</code>. Model + thinking: <a href="qwen-baseline-plan.html">qwen-baseline-plan.html</a>. Panel reviews: Lambert · Tunstall · Steinhardt · Rafailov · Bai.</small></p>
+<p><small>Upstream: <a href="../../proposal/sft-pilot-plan.html">sft-pilot-plan.html</a> · <a href="../../research/baseline-qwen-starting-line.html">baseline report</a>. Rubric / gate: <a href="../../proposal/rubric.html">rubric.html</a> (§4e swap-test, §4f independence). Harness to fork: <code>eval/dl-baseline-qwen.workflow.js</code>. Splits: <code>data/splits/personas.json</code> + new <code>data/sft/splits/dpo_reserved.json</code>. Model + thinking: <a href="../../proposal/qwen-baseline-plan.html">qwen-baseline-plan.html</a>. Panel reviews: Lambert · Tunstall · Steinhardt · Rafailov · Bai.</small></p>
 
 </main>
 </body>
